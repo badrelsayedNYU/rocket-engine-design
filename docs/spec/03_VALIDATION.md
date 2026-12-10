@@ -1,6 +1,6 @@
 # Validation Data
 
-> **To the AI assistant:** the values below are approximate starting points. **Before using any number, verify it against a primary or authoritative source** (NASA technical reports, manufacturer data sheets such as Aerojet Rocketdyne/L3Harris, SpaceX, or Sutton's tables). Record the exact source and URL for every value in `engines.yaml`. Where sources disagree, note the range. Don't invent missing values; mark them `null`.
+> The values below are approximate starting points. Every number used in `engines.yaml` is checked against a primary or authoritative source (NASA technical reports, manufacturer data sheets such as Aerojet Rocketdyne/L3Harris or SpaceX, or Sutton's tables), with the source and URL recorded there. Where sources disagree, the range is noted; missing values are `null`.
 
 ## Engines
 

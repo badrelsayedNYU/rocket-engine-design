@@ -1,19 +1,13 @@
 # Build Plan: Stage by Stage
 
-Build in order. **After each stage, stop and give me:**
-1. what you built (files and functions)
-2. how to run it
-3. test results
-4. 2–3 sentences on the physics I should be able to explain
-
-Don't start the next stage until I say so.
+Stages are built in order. Each one ends with its tests passing and a short note on the physics behind it.
 
 ---
 
 ## Stage 0: Scaffold
 - Create the repo structure from `00_PROJECT_BRIEF.md`, with `pyproject.toml`, an empty README, and a pytest config.
 - `constants.py`: g0 = 9.80665 m/s², R_u = 8314.462618 J/(kmol·K), and placeholders for empirical constants with source comments.
-- `propellants.py`: definitions for **LOX/LH2, LOX/RP-1, LOX/CH4**, including CEA propellant names. **Verify the exact names RocketCEA accepts** (e.g., `LOX`, `LH2`, `RP-1` or `RP1`, `CH4`) by testing them; don't guess.
+- `propellants.py`: definitions for **LOX/LH2, LOX/RP-1, LOX/CH4**, including CEA propellant names. The exact names RocketCEA accepts (e.g., `LOX`, `LH2`, `RP-1` or `RP1`, `CH4`) are checked by testing them.
 - **Done when:** `pip install -e .` works and `pytest` runs (even with zero tests).
 
 ## Stage 1: Combustion (`thermo.py`)
