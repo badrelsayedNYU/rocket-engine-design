@@ -1,6 +1,4 @@
-# Liquid Rocket Engine Design Tool: Project Brief
-
-> **To the AI assistant building this:** read all five files (00–04) before writing any code. Build one stage at a time (see `02_STAGES.md`). Stop after each stage so I can review it, run it, and make sure I understand the physics. I need to be able to defend every number in an interview, so explain your choices as you go, keep the code readable, and never hide the physics inside a black box.
+# Liquid Rocket Engine Design Tool: Design Requirements
 
 ## 1. What this is
 
@@ -16,19 +14,17 @@ A Python tool that designs a liquid bipropellant rocket engine from top-level re
 - throat heat flux and a regenerative cooling feasibility check
 - plots, plus a validation table comparing predictions to the RS-25, RL10, and Merlin
 
-## 2. Who I am and why I'm building it
+## 2. Scope
 
-I'm Badr Elsayed, a mechanical engineering senior (aerospace minor) at NYU Tandon, applying to aerospace M.S. programs for Fall 2027. I've taken compressible flow, propulsion, heat transfer, and thermodynamics. I've already built and published three validated Python solvers: a vortex panel method, a 1D Euler shock tube solver, and a reentry heat-shield model.
+The focus is **propulsion system design and validation**, not CFD. Everything stays 0D/1D, built on analytical and thermochemical models.
 
-This project should show **propulsion system design and validation**. It is **not** meant to show CFD. I want to work as a propulsion/aerodynamics engineer on launch vehicles, not as a CFD specialist. Keep everything 0D/1D, built on analytical and thermochemical models.
-
-## 3. Principles (non-negotiable)
+## 3. Principles
 
 1. **Physics first, transparent.** Every equation in the code must match `01_THEORY.md`, with a docstring citing the equation and its assumptions.
 2. **Validate everything.** Each module needs tests against a known answer: hand calculation, textbook example, or published engine data.
 3. **SI units internally.** Convert only at input/output. Name variables with units where it helps (`p_c_Pa`, `T_c_K`).
 4. **No magic numbers.** Every empirical constant (L*, Bartz coefficient, separation criterion, efficiencies) lives in one `constants.py` or config file, with a source comment.
-5. **Small, readable modules.** I'll read all of it.
+5. **Small, readable modules.**
 6. **Reproducible.** One command reproduces every figure and the validation table.
 
 ## 4. Tech stack
@@ -37,7 +33,7 @@ This project should show **propulsion system design and validation**. It is **no
 - **Thermochemistry:** `rocketcea` (NASA CEA wrapper) as the primary engine. If it won't install, fall back to `cantera` with an equilibrium calculation. Hide this behind one interface (`thermo.py`) so the backend can swap.
 - `numpy`, `scipy` (root finding), `matplotlib`
 - `pytest` for tests
-- **Web app (final stage):** Streamlit, matching the style of my existing airfoil tool
+- **Web app (final stage):** Streamlit, in the same style as the vortex-panel-solver app
 - Packaging: `pyproject.toml`, installable with `pip install -e .`
 
 ## 5. Repository layout

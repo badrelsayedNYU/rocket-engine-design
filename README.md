@@ -293,7 +293,7 @@ validation/          engines.yaml (sourced data), run_validation.py, results.md
 examples/            stage1–stage5 scripts that regenerate every figure
 tests/               pytest suite
 app.py               Streamlit app (UI only)
-docs/spec/           project brief, theory, stages and validation spec
+docs/spec/           design requirements, theory, build stages and validation data
 docs/references/     source images for the digitized SP-125 charts
 ```
 
