@@ -18,6 +18,9 @@ from engine_design.constants import (COMBUSTION_EFFICIENCY, DEFAULT_BELL_FRACTIO
                                      STANDARD_ATMOSPHERE_PA, WALL_TEMPERATURE_K)
 from engine_design.propellants import PROPELLANTS  # noqa: E402
 from engine_design import plots  # noqa: E402
+from engine_design import house_style  # noqa: E402
+
+house_style.use("web")  # house figure style (AIAA-based, colour-blind-safe)
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "validation"))
 import run_validation as validation  # noqa: E402
