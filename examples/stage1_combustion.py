@@ -12,6 +12,7 @@ import numpy as np
 from engine_design.constants import DEFAULT_OF_BOUNDS
 from engine_design.plots import plot_OF_sweeps
 from engine_design.thermo import ThermoWarning, chamber_props, ideal_c_star, optimal_OF, sweep_OF
+from engine_design import legend_check
 
 
 def main():
@@ -26,7 +27,9 @@ def main():
         print(f"{pair}: {len(caught)}/81 samples outside nominal spec bands; "
               "full sweep intentionally includes off-design mixtures.")
     fig = plot_OF_sweeps(sweeps, pressure)
+    legend_check.finalize(fig)
     fig.savefig(output / "stage1_combustion.png", dpi=180)
+    legend_check.finalize(fig)
     fig.savefig(output / "stage1_combustion.svg")
     plt.close(fig)
     for pair, of in [("LOX/LH2", 6), ("LOX/RP-1", 2.5), ("LOX/CH4", 3.5)]:
