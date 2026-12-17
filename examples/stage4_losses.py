@@ -10,6 +10,7 @@ house_style.use("web")
 from engine_design import EngineRequirements, design_engine
 from engine_design.losses import conical_divergence_factor
 from engine_design.plots import plot_losses
+from engine_design import legend_check
 
 
 def main():
@@ -28,6 +29,7 @@ def main():
           f"(= CF_ideal/CF_delivered - 1) and mass flow by {g.mdot_kg_s / gi.mdot_kg_s - 1:+.2%}.")
     fig = plot_losses(design)
     for extension in ("png", "svg"):
+        legend_check.finalize(fig)
         fig.savefig(output / f"stage4_losses.{extension}", dpi=180)
     plt.close(fig)
     print(f"Saved figures to {output}")

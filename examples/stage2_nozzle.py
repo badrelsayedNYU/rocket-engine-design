@@ -11,6 +11,7 @@ from engine_design.constants import STANDARD_ATMOSPHERE_PA
 from engine_design.nozzle import (mach_from_area_ratio, pressure_ratio,
                                   thrust_coefficient, optimal_eps, isp)
 from engine_design.plots import plot_nozzle_performance
+from engine_design import legend_check
 
 
 def main():
@@ -20,6 +21,7 @@ def main():
     output.mkdir(exist_ok=True)
     fig = plot_nozzle_performance(gamma, c_star, pc, eps)
     for extension in ("png", "svg"):
+        legend_check.finalize(fig)
         fig.savefig(output / f"stage2_nozzle.{extension}", dpi=180)
     plt.close(fig)
     mach = mach_from_area_ratio(eps, gamma)

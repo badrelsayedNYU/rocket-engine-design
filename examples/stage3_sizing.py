@@ -8,6 +8,7 @@ from engine_design import house_style
 house_style.use("web")
 
 from engine_design import EngineRequirements, design_engine
+from engine_design import legend_check
 
 
 def main():
@@ -25,6 +26,7 @@ def main():
     print(f"\nCheck: delivered CF*pc*At = {recomputed:.6f} N (requirement {req.thrust_N:g} N)")
     fig = design.plot_contour()
     for extension in ("png", "svg"):
+        legend_check.finalize(fig)
         fig.savefig(output / f"stage3_contour.{extension}", dpi=180)
     plt.close(fig)
     print(f"Saved figures to {output}")

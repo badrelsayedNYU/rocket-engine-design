@@ -24,6 +24,7 @@ from engine_design.constants import (COMBUSTION_EFFICIENCY, LBF_TO_N, NOZZLE_EFF
 from engine_design.design import evaluate_performance
 from engine_design.losses import bell_divergence_factor
 from engine_design.thermo import ThermoWarning
+from engine_design import legend_check
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = Path(__file__).with_name("engines.yaml")
@@ -275,6 +276,7 @@ def main():
     output = ROOT / "figures"
     output.mkdir(exist_ok=True)
     for extension in ("png", "svg"):
+        legend_check.finalize(fig)
         fig.savefig(output / f"stage6_validation.{extension}", dpi=180,
                     metadata={"Date": None} if extension == "svg" else None)
     plt.close(fig)
