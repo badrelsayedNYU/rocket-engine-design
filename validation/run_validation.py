@@ -257,6 +257,8 @@ def main():
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
+    from engine_design import house_style
+    house_style.use("web")
     from engine_design.plots import plot_validation
 
     engines = load_engines()
