@@ -5,6 +5,8 @@ import warnings
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from engine_design import house_style
+house_style.use("web")
 import numpy as np
 
 from engine_design.constants import DEFAULT_OF_BOUNDS
