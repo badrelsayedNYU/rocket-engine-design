@@ -67,21 +67,21 @@ def plot_nozzle_performance(gamma, c_star_m_s, p_c_Pa, fixed_eps):
 
     fig, axes = plt.subplots(1, 2, figsize=_fs(13, 5.5), layout="constrained")
     ax = axes[0]
-    ax.plot(ratios, cf_vac, color="#0072B2", label="Vacuum")
-    ax.plot(ratios, np.where(area_flag, np.nan, cf_sl), color="#D55E00", label="Sea level")
-    ax.plot(ratios, np.where(area_flag, cf_sl, np.nan), color="#D55E00", linestyle="--",
+    ax.plot(ratios, cf_vac, color="#332288", label="Vacuum")
+    ax.plot(ratios, np.where(area_flag, np.nan, cf_sl), color="#44AA99", label="Sea level")
+    ax.plot(ratios, np.where(area_flag, cf_sl, np.nan), color="#44AA99", linestyle="--",
             label="Likely separation: extrapolation")
     ax.scatter([matched], [matched_cf], color="black", s=28, zorder=3)
     ax.annotate(f"Matched expansion\nε = {matched:.2f}", (matched, matched_cf),
-                xytext=(10, -45), textcoords="offset points", fontsize="small",
+                xytext=(-20, -70), textcoords="offset points", fontsize="small", ha="right",
                 arrowprops={"arrowstyle": "->", "color": "0.4"})
     ax.set(xscale="log", xlabel="Exit/throat area ratio ε [–]",
            ylabel="Thrust coefficient CF [–]", title="Area ratio and ambient pressure")
     ax.legend(fontsize="small", loc="lower left", frameon=False)
     ax = axes[1]
-    ax.plot(heights / 1000, np.where(height_flag, np.nan, isp_alt), color="#0072B2",
+    ax.plot(heights / 1000, np.where(height_flag, np.nan, isp_alt), color="#332288",
             label="Attached-flow model")
-    ax.plot(heights / 1000, np.where(height_flag, isp_alt, np.nan), color="#D55E00", linestyle="--",
+    ax.plot(heights / 1000, np.where(height_flag, isp_alt, np.nan), color="#44AA99", linestyle="--",
             label="Likely separation: extrapolation")
     ax.axhline(vacuum_isp, color="0.4", linestyle=":", label=f"Vacuum limit: {vacuum_isp:.1f} s")
     ax.set(xlabel="Geopotential height [km]", ylabel="Ideal specific impulse [s]",
@@ -111,7 +111,7 @@ def plot_contour(design, ax=None):
         fig, ax = plt.subplots(figsize=_fs(12, 5.5), layout="constrained")
     else:
         fig = ax.figure
-    colors = ["#0072B2", "#56B4E9", "#CC79A7", "#D55E00", "#E69F00", "#009E73"]
+    colors = ["#332288", "#88CCEE", "#AA4499", "#44AA99", "#999933", "#882255"]
     for segment, color in zip(g.segments, colors):
         for sign in (1, -1):
             ax.plot(segment.x_m * mm, sign * segment.r_m * mm, color=color, linewidth=2,
@@ -179,7 +179,7 @@ def plot_heat_flux(design):
     wall.set(ylabel="Wall radius [mm]", ylim=(0, p.r_m.max() * mm * 1.6))
     ax.set_zorder(wall.get_zorder() + 1)
     ax.patch.set_visible(False)
-    ax.plot(p.x_m * mm, p.q_W_m2 / 1e6, color="#D55E00", linewidth=2, label="q = h_g (T_aw − T_w)")
+    ax.plot(p.x_m * mm, p.q_W_m2 / 1e6, color="#44AA99", linewidth=2, label="q = h_g (T_aw − T_w)")
     ax.scatter([p.x_peak_m * mm], [p.peak_q_W_m2 / 1e6], color="black", zorder=3,
                label=f"Peak {p.peak_q_W_m2/1e6:.1f} MW/m² at x = {p.x_peak_m*mm:+.1f} mm")
     ax.axvline(0, color="0.4", linewidth=0.8, linestyle="--")
@@ -193,8 +193,8 @@ def plot_heat_flux(design):
     ax.text(0.99, 0.97, "\n".join(text), transform=ax.transAxes, ha="right", va="top", fontsize="small",
             bbox={"facecolor": "white", "edgecolor": "0.7", "alpha": 0.9})
     ax.legend(fontsize="small", frameon=False, loc="upper left")
-    ax_m.plot(p.x_m * mm, p.mach, color="#0072B2", label="Mach (1D, constant γ)")
-    ax_m.plot(p.x_m * mm, p.sigma, color="#009E73", label="Bartz σ")
+    ax_m.plot(p.x_m * mm, p.mach, color="#332288", label="Mach (1D, constant γ)")
+    ax_m.plot(p.x_m * mm, p.sigma, color="#882255", label="Bartz σ")
     ax_m.axvline(0, color="0.4", linewidth=0.8, linestyle="--")
     ax_m.set(xlabel="Axial position from throat [mm]", ylabel="Mach, σ")
     ax_m.legend(fontsize="small", frameon=False, loc="upper left")
@@ -222,7 +222,7 @@ def plot_validation(predictions, target_percent):
 
     fig, (ax, ax_e) = plt.subplots(1, 2, figsize=_fs(13, 5.8), layout="constrained",
                                    width_ratios=(1.1, 1))
-    colors = ["#0072B2", "#CC79A7", "#D55E00"]
+    colors = ["#332288", "#AA4499", "#44AA99"]
     published = [p.engine.isp_vac_s for p in predictions]
     low, high = min(published) - 25, max(published) + 30
     ax.plot([low, high], [low, high], color="0.5", linestyle="--", linewidth=1, label="Predicted = published")
@@ -235,11 +235,15 @@ def plot_validation(predictions, target_percent):
         value = f"{d_lo:.1f}" if d_lo == d_hi else f"{d_lo:.1f}–{d_hi:.1f}"
         ax.errorbar([x], [(d_lo + d_hi) / 2], yerr=[[(d_hi - d_lo) / 2]], fmt="o", color=color,
                     capsize=4, zorder=3, markersize=6, label=f"{name}: delivered {value} s")
-        ax.annotate(name, (x, p.isp_range("shifting")[1]), xytext=(6, 4),
-                    textcoords="offset points", fontsize="small")
+        if p.engine.illustrative:  # low-Isp engine: room only below the predicted = published line
+            ax.annotate(name, (x, (d_lo + d_hi) / 2), xytext=(10, -12),
+                        textcoords="offset points", fontsize="small", ha="left", va="top")
+        else:
+            ax.annotate(name, (x, p.isp_range("shifting")[1]), xytext=(-8, 0),
+                        textcoords="offset points", fontsize="small", ha="right", va="center")
     ax.set(xlim=(low, high), ylim=(low, high), xlabel="Published vacuum Isp [s]",
            ylabel="Predicted vacuum Isp [s]",
-           title="Bars: ideal frozen → ideal shifting · dots: delivered (λ, η_c*, η_CF)")
+           title="Bars: ideal frozen → ideal shifting\ndots: delivered (λ, η_c*, η_CF)")
     ax.set_aspect("equal")
     ax.legend(fontsize="small", frameon=False, loc="upper left")
 
@@ -248,12 +252,12 @@ def plot_validation(predictions, target_percent):
     for i, p in enumerate(predictions):
         if p.engine.name in target_percent:
             band = target_percent[p.engine.name]
-            ax_e.fill_between([i - 0.4, i + 0.4], -band, band, color="#009E73", alpha=0.15,
+            ax_e.fill_between([i - 0.4, i + 0.4], -band, band, color="#882255", alpha=0.15,
                               label=None if labelled else "Target band (spec)")
             labelled = True
     for offset, key, label, color in ((-0.22, "frozen", "Ideal frozen", "#A6CEE3"),
-                                      (0.0, "shifting", "Ideal shifting", "#0072B2"),
-                                      (0.22, "delivered", "Delivered", "#E69F00")):
+                                      (0.0, "shifting", "Ideal shifting", "#332288"),
+                                      (0.22, "delivered", "Delivered", "#999933")):
         for i, p in enumerate(predictions):
             lo, hi = (p.error_percent(v, p.engine.isp_vac_s) for v in p.isp_range(key))
             mid = (lo + hi) / 2
@@ -297,14 +301,14 @@ def plot_losses(design):
 
     fig, axes = plt.subplots(1, 2, figsize=_fs(13, 5.5), layout="constrained")
     ax = axes[0]
-    colors = ["#A6CEE3", "#56B4E9", "#0072B2", "#003F5C"]
-    for eps, row, color in zip(BELL_DIVERGENCE_AREA_RATIOS, BELL_DIVERGENCE_PERCENT, colors):
-        ax.plot(np.array(BELL_DIVERGENCE_FRACTIONS) * 100, row, "o-", color=color,
+    styles = [("#88CCEE", "o"), ("#44AA99", "s"), ("#332288", "^"), ("#AA4499", "D")]
+    for eps, row, (color, marker) in zip(BELL_DIVERGENCE_AREA_RATIOS, BELL_DIVERGENCE_PERCENT, styles):
+        ax.plot(np.array(BELL_DIVERGENCE_FRACTIONS) * 100, row, "-", marker=marker, color=color,
                 markersize=4, label=f"Bell, ε = {eps:g} (digitized)")
     fractions = np.linspace(0.55, 1.0, 100)
     cone = [100 * conical_divergence_factor(degrees(atan(tan(radians(REFERENCE_CONE_ANGLE_DEG)) / f)))
             for f in fractions]
-    ax.plot(fractions * 100, cone, color="#D55E00", label="Cone, (1+cos α)/2 at equal length")
+    ax.plot(fractions * 100, cone, color="#882255", label="Cone, (1+cos α)/2 at equal length")
     r = design.requirements
     ax.scatter([r.bell_fraction * 100], [design.divergence_factor * 100], color="black",
                zorder=3, label=f"This design: λ = {design.divergence_factor:.4f}")
@@ -323,10 +327,11 @@ def plot_losses(design):
              (f"× η_CF\n{r.eta_CF:.3f}", after_lambda * r.eta_CF),
              (f"× η_c*\n{r.eta_c_star:.3f}", delivered.Isp_vac_s)]
     values = [v for _, v in steps]
-    ax.bar(range(4), values, color=["#0072B2", "#56B4E9", "#56B4E9", "#009E73"], width=0.6)
+    ax.bar(range(4), values, color=["#332288", "#88CCEE", "#88CCEE", "#882255"], width=0.6)
     for i, v in enumerate(values):
-        ax.text(i, v + 0.4, f"{v:.1f} s", ha="center", fontsize="small")
-    ax.axhline(design.ideal_frozen.Isp_vac_s, color="#D55E00", linestyle="--",
+        ax.text(i, v + 0.4, f"{v:.1f} s", ha="center", fontsize="small", zorder=4,
+                bbox={"facecolor": "white", "edgecolor": "none", "pad": 1})
+    ax.axhline(design.ideal_frozen.Isp_vac_s, color="#44AA99", linestyle="--",
                label=f"Ideal frozen: {design.ideal_frozen.Isp_vac_s:.1f} s")
     ax.set_xticks(range(4), [k for k, _ in steps])
     low = min(values + [design.ideal_frozen.Isp_vac_s])

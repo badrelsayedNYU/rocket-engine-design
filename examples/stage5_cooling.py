@@ -8,6 +8,7 @@ from engine_design import house_style
 house_style.use("web")
 
 from engine_design import EngineRequirements, design_engine
+from engine_design import legend_check
 
 
 def main():
@@ -26,6 +27,7 @@ def main():
               f"Q = {q.heat_load_W/1e6:.2f} MW, capacity/load = {q.capacity_ratio:.2f}")
     fig = design.plot_heat_flux()
     for extension in ("png", "svg"):
+        legend_check.finalize(fig)
         fig.savefig(output / f"stage5_heat_flux.{extension}", dpi=180)
     plt.close(fig)
     print(f"Saved figures to {output}")
