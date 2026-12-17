@@ -4,6 +4,8 @@ from pathlib import Path
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from engine_design import house_style
+house_style.use("web")
 
 from engine_design import EngineRequirements, design_engine
 
