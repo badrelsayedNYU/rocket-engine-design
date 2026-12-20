@@ -40,8 +40,9 @@ What the comparison shows:
 - **The Merlin's published Isp is below even ideal frozen**: the signature of a
   gas-generator cycle, which dumps turbine exhaust at low Isp. This model
   predicts the main chamber only.
-- **Efficiencies dominate the uncertainty.** ±1 % in η_c* moves Isp by about
-  ±4.5 s, while ±5 % in chamber pressure moves it by less than 0.1 s.
+- **Efficiencies dominate the uncertainty.** ±1 % in η_c* moves Isp by
+  ±4.4–4.6 s (RS-25, RL10B-2; ±3.2 s for the Merlin), while ±5 % in chamber
+  pressure moves it by less than 0.1 s.
 
 Full tables, sensitivities and data sources: [validation/results.md](validation/results.md),
 [validation/engines.yaml](validation/engines.yaml) and [Validation details](#validation-details).
@@ -326,6 +327,4 @@ docs/references/     source images for the digitized SP-125 charts
 
 ## Automated checks and hosted availability
 
-GitHub Actions installs the CEA, CoolProp, and Streamlit dependencies and runs the full test suite on every push and pull request. An explicit dependency check prevents missing optional backends from silently bypassing the compiled-model and app validation.
-
-The free Streamlit Community Cloud demo may sleep after inactivity. On its sleep screen, select **Yes, get this app back up!** and allow the environment to start. The figures, model documentation, and validation tables in this repository remain available while it starts. The local installation above runs independently of the hosting service.
+GitHub Actions runs the full test suite, with the CEA, CoolProp and Streamlit backends required, on every push and pull request. The hosted Streamlit demo sleeps when idle; select **Yes, get this app back up!** to wake it.
