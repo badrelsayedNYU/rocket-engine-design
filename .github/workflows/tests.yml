@@ -6,13 +6,17 @@ jobs:
   full-model:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.14"]
     env:
       MPLBACKEND: Agg
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python-version }}
           cache: pip
       - name: Install Fortran compiler for RocketCEA
         run: sudo apt-get update && sudo apt-get install -y gfortran
@@ -23,3 +27,7 @@ jobs:
       - name: Require all optional validation backends
         run: python -c "import rocketcea, CoolProp, streamlit.testing.v1"
       - run: python -m pytest -q
+      - name: Rerun validation and fail if results.md changes
+        run: |
+          python validation/run_validation.py
+          git diff --exit-code validation/results.md
