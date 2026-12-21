@@ -14,6 +14,7 @@ over their O/F range and are not judged pass/fail.
 """
 from dataclasses import dataclass, field, replace
 from pathlib import Path
+import sys
 import warnings
 
 import yaml
@@ -63,7 +64,7 @@ def _si(entry):
 
 def load_engines(path=DATA):
     """Read engines.yaml and convert every published value to SI."""
-    raw = yaml.safe_load(Path(path).read_text())
+    raw = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
     engines = []
     for e in raw["engines"]:
         keys = ("p_c", "mixture_ratio", "area_ratio", "isp_vac", "isp_sl", "thrust_vac", "thrust_sl")
@@ -270,7 +271,8 @@ def main():
             # 03_VALIDATION.md: ideal shifting below published means a model error.
             warnings.warn(f"{p.engine.name}: ideal shifting Isp is below the published value")
     text = markdown(predictions, sensitivities)
-    (Path(__file__).with_name("results.md")).write_text(text + "\n")
+    (Path(__file__).with_name("results.md")).write_text(text + "\n", encoding="utf-8")
+    sys.stdout.reconfigure(encoding="utf-8")  # the tables use Greek letters, which the Windows console default rejects
     print(text)
     fig = plot_validation(predictions, TARGET_PERCENT)
     output = ROOT / "figures"
