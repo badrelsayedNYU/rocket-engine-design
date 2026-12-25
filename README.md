@@ -403,7 +403,7 @@ docs/references/     source images for the digitized SP-125 charts
 **Engine data**
 - [L3Harris, RS-25 spec sheet, 2024](https://www.l3harris.com/sites/default/files/2024-07/l3harris-ar-rs-25-spec-sheet.pdf)
 - [Van Hooser & Bradley, *Space Shuttle Main Engine — The Relentless Pursuit of Improvement*, NASA NTRS 20120001539](https://ntrs.nasa.gov/api/citations/20120001539/downloads/20120001539.pdf)
-- [Rocketdyne, *SSME Orientation* training data](http://large.stanford.edu/courses/2011/ph240/nguyen1/docs/SSME_PRESENTATION.pdf); [Space Congress Proceedings 1980](https://files.core.ac.uk/download/pdf/217148665.pdf)
+- [Rocketdyne, *SSME Orientation* training data](http://large.stanford.edu/courses/2011/ph240/nguyen1/docs/SSME_PRESENTATION.pdf); [Space Congress Proceedings 1980](https://commons.erau.edu/space-congress-proceedings/proceedings-1980-17th/session-1/5)
 - [L3Harris, RL10 spec sheet, 2024 (Wayback Machine capture)](https://web.archive.org/web/20250121143205/https://www.l3harris.com/sites/default/files/2024-07/l3harris-ar-rl10-spec-sheet.pdf)
 - [National Research Council, *A Review of USAF and DoD Aerospace Propulsion Needs*, 2006, Ch. 4](https://www.nationalacademies.org/read/11780/chapter/6)
 - [Lacombe et al., "Carbon/Carbon extendible nozzles," *Acta Astronautica* 50, 2002](https://ui.adsabs.harvard.edu/abs/2002AcAau..50..357L/abstract)
