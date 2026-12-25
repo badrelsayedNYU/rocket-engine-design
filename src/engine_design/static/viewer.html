@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Engine build</title>
 <style>
-  :root { --ink:#1f2933; --muted:#5b6770; --line:#d5dae0; --panel:#ffffff; --bg:#f3f4f6; --accent:#332288; }
+  :root { --ink:#1f2933; --muted:#5b6770; --line:#d5dae0; --panel:#ffffff; --accent:#332288; }
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; }
   body { font: 14px/1.4 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; color: var(--ink);
@@ -24,7 +24,8 @@
   input[type=range] { width: 110px; }
   #step { min-width: 13.5em; color: var(--muted); }
   #main { flex: 1; min-height: 0; display: flex; }
-  #stage { position: relative; flex: 1; min-width: 0; background: var(--bg); }
+  #stage { position: relative; flex: 1; min-width: 0;
+           background: radial-gradient(ellipse at 50% 38%, #ffffff 0%, #eef0f3 55%, #d9dde3 100%); }
   canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
   #hint { position: absolute; left: 10px; bottom: 8px; color: var(--muted); font-size: 12px;
           background: rgba(255,255,255,.85); padding: 2px 6px; border-radius: 4px; pointer-events: none; }
@@ -41,7 +42,7 @@
   p { margin: 4px 0 8px; }
   .badge { display: inline-block; font-size: 12px; padding: 1px 7px; border-radius: 10px; margin-bottom: 4px; }
   .badge.sized { background: #dcefe6; color: #0f5132; }
-  .badge.illustrative { background: #ece7dc; color: #5a4a22; }
+  .badge.illustrative { background: #e8eaed; color: #3c454e; }
   table { border-collapse: collapse; width: 100%; }
   td { padding: 3px 0; vertical-align: top; border-top: 1px solid #eceff2; }
   td:last-child { text-align: right; padding-left: 10px; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -50,7 +51,7 @@
   li button { flex: 1; text-align: left; border: 0; background: none; padding: 6px 4px; border-radius: 4px; }
   li button[aria-current=true] { background: #e9e6f7; font-weight: 600; }
   li small { color: var(--muted); }
-  .notes { background: #fff6dd; border: 1px solid #ecd9a0; border-radius: 6px; padding: 6px 8px; margin: 0 0 8px; }
+  .notes { background: #eef1f6; border: 1px solid #c3cbd6; border-radius: 6px; padding: 6px 8px; margin: 0 0 8px; }
   @media (max-width: 720px) {
     #main { flex-direction: column; }
     #stage { flex: 0 0 52%; }
@@ -78,7 +79,7 @@
 <div id="main">
   <div id="stage">
     <canvas id="c"></canvas>
-    <div id="key"><i style="background:#d8cfbd"></i>Sand-coloured parts are illustrative only</div>
+    <div id="key"><i style="background:#eef0f2"></i>White parts are illustrative only</div>
     <div id="hint">Drag to turn, scroll or pinch to zoom, click a part</div>
     <div id="nogl">This browser could not start 3D graphics (WebGL), so the engine cannot be drawn here.</div>
   </div>
@@ -98,28 +99,60 @@
   const canvas = $("c"), stage = $("stage");
   let renderer;
   try {
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   } catch (err) {
     $("nogl").style.display = "flex";
     return;
   }
   renderer.localClippingEnabled = true;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xf3f4f6);
+  // Studio-style surroundings for the metal to reflect: a pale room with a few light panels.
+  (function () {
+    const room = new THREE.Scene();
+    const wallMat = new THREE.MeshBasicMaterial({ color: 0xb9c0c9, side: THREE.BackSide });
+    room.add(new THREE.Mesh(new THREE.BoxGeometry(10, 10, 10), wallMat));
+    const panel = (w, h, x, y, z, power) => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
+                               new THREE.MeshBasicMaterial({ color: new THREE.Color(power, power, power), side: THREE.DoubleSide }));
+      m.position.set(x, y, z); m.lookAt(0, 0, 0); room.add(m);
+    };
+    panel(5, 5, 0, 4.8, 0, 9); panel(3, 6, -4.8, 1, 2, 5); panel(3, 6, 4.8, 0, -1, 3); panel(4, 2, 0, 1, 4.8, 4);
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), new THREE.MeshBasicMaterial({ color: 0x4a5058 }));
+    floor.rotation.x = -Math.PI / 2; floor.position.y = -4.9; room.add(floor);
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(room, 0.03).texture;
+    pmrem.dispose();
+  })();
   const camera = new THREE.PerspectiveCamera(32, 1, SCENE.size / 200, SCENE.size * 60);
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f98, 0.95));
-  const sun = new THREE.DirectionalLight(0xffffff, 1.5);
-  camera.add(sun); sun.position.set(-0.4, 0.8, 1);
+  const sun = new THREE.DirectionalLight(0xffffff, 0.9);
+  camera.add(sun); sun.position.set(-0.5, 0.9, 1);
   scene.add(camera);
 
   // Engine coordinates (x along the axis, exit positive) to the view: nozzle down.
   const V = (p) => new THREE.Vector3(p[1], -p[0], p[2]);
   const Y = new THREE.Vector3(0, 1, 0);
 
+  const WHITE = "#eef0f2";   // illustrative parts: painted, not metal
   function material(color) {
-    return new THREE.MeshStandardMaterial({ color, metalness: 0.25, roughness: 0.55,
+    const paint = color === WHITE;
+    return new THREE.MeshStandardMaterial({ color, metalness: paint ? 0.05 : 0.85, roughness: paint ? 0.6 : 0.38,
+                                            envMapIntensity: paint ? 0.6 : 1.0,
                                             side: THREE.DoubleSide, transparent: true });
+  }
+  // Thin dark lines on sharp edges, so shapes read clearly.
+  function outline(mesh, lineMat) {
+    const lines = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, 28), lineMat);
+    lines.raycast = () => {};
+    mesh.add(lines);
+    return mesh;
+  }
+  function basis(dir) {
+    const d = V(dir).normalize(), a = Math.abs(d.y) < 0.9 ? Y.clone() : new THREE.Vector3(1, 0, 0);
+    const u = new THREE.Vector3().crossVectors(d, a).normalize();
+    return { d, u, v: new THREE.Vector3().crossVectors(d, u) };
   }
   function cylinder(a, b, r, mat) {
     const A = V(a), B = V(b), dir = B.clone().sub(A), len = dir.length();
@@ -154,14 +187,16 @@
   function build(part) {
     const group = new THREE.Group();
     const mat = material(part.color), dark = material("#22262b");
-    const cutCaps = [];
+    const lineMat = new THREE.LineBasicMaterial({ color: 0x151a20, transparent: true });
+    const mats = [mat, dark], cutCaps = [];
+    const matFor = (m) => { if (!m.color) return mat; const x = material(m.color); mats.push(x); return x; };
     for (const m of part.meshes) {
       if (m.type === "lathe") {
         const pts = m.profile.map(([x, r]) => new THREE.Vector2(r, -x));
         const full = m.phi >= 2 * Math.PI - 1e-6;
-        group.add(new THREE.Mesh(new THREE.LatheGeometry(pts.concat([pts[0]]), full ? 128 : 64, m.phi0, m.phi), mat));
+        group.add(outline(new THREE.Mesh(new THREE.LatheGeometry(pts.concat([pts[0]]), full ? 128 : 64, m.phi0, m.phi), mat), lineMat));
         const face = new THREE.ShapeGeometry(new THREE.Shape(pts));
-        const cap = (phi, list) => { const c = new THREE.Mesh(face, mat); c.rotation.y = phi - Math.PI / 2;
+        const cap = (phi, list) => { const c = outline(new THREE.Mesh(face, mat), lineMat); c.rotation.y = phi - Math.PI / 2;
                                      c.userData.cap = true; group.add(c); if (list) list.push(c); };
         if (!full) { cap(m.phi0); cap(m.phi0 + m.phi); }
         for (const phi of CUT_ANGLES) {
@@ -170,11 +205,27 @@
         }
       } else if (m.type === "ribs") {
         group.add(ribs(m, mat));
+      } else if (m.type === "revolve") {
+        const pts = m.profile.map(([s, r]) => new THREE.Vector2(Math.max(r, 1e-6), s));
+        const mesh = outline(new THREE.Mesh(new THREE.LatheGeometry(pts, 72), matFor(m)), lineMat);
+        mesh.position.copy(V(m.o)); mesh.quaternion.setFromUnitVectors(Y, V(m.d).normalize());
+        group.add(mesh);
       } else if (m.type === "torus") {
-        const t = new THREE.Mesh(new THREE.TorusGeometry(m.R, m.r, 20, 120), mat);
-        t.rotation.x = Math.PI / 2; t.position.y = -m.x; group.add(t);
+        const t = new THREE.Mesh(new THREE.TorusGeometry(m.R, m.r, 24, 120), matFor(m));
+        t.position.copy(V(m.o)); t.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), V(m.d).normalize());
+        group.add(t);
+      } else if (m.type === "pipe") {
+        const curve = new THREE.CatmullRomCurve3(m.points.map(V), false, "catmullrom", 0);
+        group.add(new THREE.Mesh(new THREE.TubeGeometry(curve, m.points.length * 4, m.r, 24), matFor(m)));
+      } else if (m.type === "bolts") {
+        const { d, u, v } = basis(m.d), o = V(m.o), geo = new THREE.CylinderGeometry(m.r, m.r, m.h, 6);
+        const turn = new THREE.Quaternion().setFromUnitVectors(Y, d), one = new THREE.Vector3(1, 1, 1);
+        const list = Array.from({ length: m.n }, (_, i) => 2 * Math.PI * i / m.n);
+        group.add(instanced(geo, dark, list, (q, a) => q.compose(
+          o.clone().addScaledVector(u, m.R * Math.cos(a)).addScaledVector(v, m.R * Math.sin(a)).addScaledVector(d, m.h / 2),
+          turn, one)));
       } else if (m.type === "cyl") {
-        group.add(cylinder(m.a, m.b, m.r, mat));
+        group.add(outline(cylinder(m.a, m.b, m.r, matFor(m)), lineMat));
       } else if (m.type === "sphere") {
         const s = new THREE.Mesh(new THREE.SphereGeometry(m.r, 32, 20), mat);
         s.position.copy(V(m.c)); group.add(s);
@@ -190,9 +241,9 @@
     }
     // Cutaway: hide the quadrant between the two cut angles, in the part's own frame.
     const planes = [new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0), new THREE.Plane(new THREE.Vector3(0, 0, -1), 0)];
-    for (const mm of [mat, dark]) { mm.clippingPlanes = planes; mm.clipIntersection = true; }
+    for (const mm of mats.concat([lineMat])) { mm.clippingPlanes = planes; mm.clipIntersection = true; }
     scene.add(group);
-    return { spec: part, group, mats: [mat, dark], planes, cutCaps, pos: 0, alpha: 1, off: false,
+    return { spec: part, group, mats, lineMat, planes, cutCaps, pos: 0, alpha: 1, off: false,
              explode: V(part.explode) };
   }
 
@@ -238,7 +289,8 @@
       p.group.visible = p.alpha > 0;
       const selected = state.selected === p.spec.id;
       for (const m of p.mats) { m.opacity = p.alpha; m.depthWrite = p.alpha > 0.6;
-                                m.emissive.setHex(selected ? 0x333333 : 0x000000); }
+                                m.emissive.setHex(selected ? 0x1b3a5c : 0x000000); }
+      p.lineMat.opacity = 0.45 * p.alpha;
       // Clipping planes are in world space, so carry them with the part.
       const cut = state.cut && p.spec.cut !== false;
       p.planes[0].constant = cut ? p.group.position.x : 1e9;

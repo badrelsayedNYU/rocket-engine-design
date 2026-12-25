@@ -220,7 +220,7 @@ with engine_tab:
                    "across each channel, jacket from hoop stress, wall temperature drop from 1D "
                    "conduction, injector orifices and feed lines from continuity. The gas-side wall "
                    "temperature is still the assumed value; thermal stress, coolant heating along "
-                   "the channels and pressure drop are not solved. Sand-coloured parts are "
+                   "the channels and pressure drop are not solved. White parts are "
                    "illustrative only.")
 with cycle_tab:
     if cycle is None:

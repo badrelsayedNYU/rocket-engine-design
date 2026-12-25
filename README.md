@@ -97,11 +97,12 @@ python examples/stage1_combustion.py    # ... through stage5_cooling.py: every f
 **3D engine.** The app's first tab draws the sized engine as parts: liner with
 cooling channels, two jacket halves, fuel inlet manifold, injector face plate,
 injector body with oxygen posts, oxygen dome, and the turbopump with its gas
-generator and exhaust duct. Take it apart, put it back
+generator, feed lines and exhaust duct. Take it apart, put it back
 together, step through the build order, take single parts off, cut it open, and
 click a part for its sizes. Clicking the liner or jacket gives the wall at that
-point. The valves, igniter and gimbal mount are sand-coloured and illustrative
-only.
+point. Casing shapes, flanges, bolts and pipe routes are drawn, not sized. The
+valves, igniter, gimbal mount and gas generator feed lines are white and
+illustrative only.
 
 **Web app.** The sidebar takes propellants, thrust and thrust condition, chamber
 pressure, O/F (optimized or fixed), nozzle (matched or fixed ε), efficiencies,

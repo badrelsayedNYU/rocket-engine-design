@@ -179,5 +179,7 @@ def test_scene_and_page(built):
     from engine_design.cycle import size_cycle
     full = scene_spec(design, hw, size_cycle(design, hw))["parts"]
     added = [p for p in full if p["id"] not in parts]
-    assert [p["id"] for p in added] == ["ox_pump", "turbine", "fuel_pump", "gas_generator", "exhaust_duct"]
-    assert all(p["cut"] is False and p["dims"] for p in added)
+    assert [p["id"] for p in added] == ["ox_pump", "turbine", "fuel_pump", "gas_generator", "gg_feed",
+                                        "exhaust_duct", "lox_line", "fuel_line"]
+    assert len(full) == len({p["id"] for p in full}) == 19
+    assert all(p["cut"] is False and bool(p["dims"]) == (p["kind"] == SIZED) for p in added)
