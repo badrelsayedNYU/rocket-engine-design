@@ -104,6 +104,13 @@ point. Casing shapes, flanges, bolts and pipe routes are drawn, not sized. The
 valves, igniter, gimbal mount and gas generator feed lines are white and
 illustrative only.
 
+<p>
+  <img src="figures/engine_3d_cutaway.png" width="49%" alt="3D view of the sized LOX/CH4 engine, cut open to show the liner, with its turbopump, gas generator and feed lines">
+  <img src="figures/engine_3d_taken_apart.png" width="49%" alt="The same engine taken apart into its parts">
+</p>
+
+*The example LOX/CH4 engine (100 kN, 10 MPa) as the app draws it: cut open on the left, taken apart on the right.*
+
 **Web app.** The sidebar takes propellants, thrust and thrust condition, chamber
 pressure, O/F (optimized or fixed), nozzle (matched or fixed ε), efficiencies,
 wall temperature and chamber geometry. Tabs show the summary table, the contour,
