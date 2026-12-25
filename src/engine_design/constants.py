@@ -162,3 +162,70 @@ ATMOSPHERE_T0_K = 288.15
 # (upper geopotential height [m], temperature lapse rate [K/m]); 0–51 km.
 ATMOSPHERE_LAYERS = ((11000.0, -0.0065), (20000.0, 0.0),
                      (32000.0, 0.001), (47000.0, 0.0028), (51000.0, 0.0))
+
+# ---- Hardware build (hardware.py): wall, channels, jacket, injector, feed ----
+# Liner: GRCop-84 (Cu-8Cr-4Nb). Ellis, NASA/TM-2005-213566, p.9: thermal
+# conductivity "between 305 and 320 W/m·K ... over the operating temperature
+# range of an MCC liner"; the midpoint is used.
+# https://ntrs.nasa.gov/api/citations/20050123582/downloads/20050123582.pdf
+LINER_CONDUCTIVITY_W_M_K = 312.5
+# Same report, Table II: 0.2 % yield of as-rolled GRCop-84 plate, 226 MPa at
+# room temperature (taken as 293.15 K) and 108 MPa at 538 °C. Only these two
+# points are tabulated; interpolate linearly between them, never beyond.
+LINER_YIELD_POINTS_K_PA = ((293.15, 226e6), (811.15, 108e6))
+# Jacket and LOX dome: INCONEL alloy 718, annealed and aged. Special Metals
+# technical bulletin (AMS 5596 minimum): 0.2 % yield 150 ksi at room
+# temperature. The jacket runs at coolant temperature, so no derating is applied.
+# https://www.specialmetals.com/documents/technical-bulletins/inconel/inconel-alloy-718.pdf
+JACKET_YIELD_PA = 150e3 * PSI_TO_PA
+# Milled-channel fabrication criteria, Wadel, NASA TM-107473 (AIAA-97-2913),
+# p.4: channel width and land width > 0.051 cm, channel height < 0.51 cm,
+# aspect ratio < 8. https://ntrs.nasa.gov/api/citations/19970024873/downloads/19970024873.pdf
+CHANNEL_MIN_WIDTH_M = 0.51e-3
+LAND_MIN_WIDTH_M = 0.51e-3
+CHANNEL_MAX_HEIGHT_M = 5.1e-3
+CHANNEL_MAX_ASPECT_RATIO = 8.0
+# RP-1 liquid density: NISTIR 6646 Table 8, 799.0 kg/m³ at 23.3 °C and 83 kPa
+# (±0.10 %). Used as incompressible; heating in the jacket is neglected.
+RP1_DENSITY_KG_M3 = 799.0
+# RocketCEA LOX reactant card: O2(L) t(k)=90.18 (checked in tests/test_hardware.py).
+LOX_INLET_T_K = 90.18
+# ASSUMPTIONS (no verified source; user inputs with these defaults):
+# safety factor on yield; minimum gauges; throat channel and land width
+# (twice the Wadel minimum); throat channel aspect ratio; coolant inlet
+# pressure and injector pressure drop as fractions of p_c (a 15–20 % injector
+# drop is a common rule of thumb); orifice discharge coefficient; feed-line
+# velocity; LOX post wall.
+HARDWARE_SAFETY_FACTOR = 1.5
+MIN_HOT_WALL_M = 0.7e-3
+MIN_JACKET_M = 1.0e-3
+THROAT_CHANNEL_WIDTH_M = 1.0e-3
+THROAT_LAND_WIDTH_M = 1.0e-3
+THROAT_CHANNEL_ASPECT_RATIO = 3.0
+COOLANT_PRESSURE_RATIO = 1.5
+INJECTOR_DP_FRACTION = 0.20
+ORIFICE_DISCHARGE_COEFFICIENT = 0.7
+LOX_ORIFICE_DIAMETER_M = 2.0e-3
+LOX_POST_WALL_M = 0.5e-3
+FEED_VELOCITY_M_S = 10.0
+# Injector elements must sit at least this many outer diameters apart.
+ELEMENT_SPACING_RATIO = 1.25
+
+# ---- Gas-generator cycle (cycle.py) ----
+# ASSUMPTIONS (no verified source; user inputs with these defaults): pump inlet
+# (tank) pressure, pump and turbine efficiencies, turbine inlet temperature and
+# pressure ratio, feed-line loss as a fraction of p_c, shaft speed, pump head
+# coefficient psi = g·H/u_tip², exhaust nozzle area ratio and duct Mach number.
+PUMP_INLET_PRESSURE_PA = 0.3e6
+PUMP_EFFICIENCY = 0.65
+TURBINE_EFFICIENCY = 0.60
+TURBINE_INLET_T_K = 1000.0
+TURBINE_PRESSURE_RATIO = 20.0
+LINE_LOSS_FRACTION = 0.05
+SHAFT_SPEED_RPM = 30000.0
+PUMP_HEAD_COEFFICIENT = 0.5
+GG_EXHAUST_AREA_RATIO = 4.0
+EXHAUST_DUCT_MACH = 0.3
+# Fuel-rich O/F search range for the gas generator; numerical bounds inside
+# which RocketCEA converges for each pair, not engine data.
+GG_OF_BOUNDS = {"LOX/LH2": (0.5, 2.0), "LOX/RP-1": (0.1, 1.0), "LOX/CH4": (0.25, 1.0)}

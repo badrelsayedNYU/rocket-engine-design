@@ -13,9 +13,13 @@ import pandas as pd  # noqa: E402
 import streamlit as st  # noqa: E402
 
 from engine_design import EngineRequirements, design_engine  # noqa: E402
+from engine_design import constants as k  # noqa: E402
 from engine_design.constants import (COMBUSTION_EFFICIENCY, DEFAULT_BELL_FRACTION,  # noqa: E402
                                      DEFAULT_CONTRACTION_RATIO, NOZZLE_EFFICIENCY,
                                      STANDARD_ATMOSPHERE_PA, WALL_TEMPERATURE_K)
+from engine_design.cycle import CycleInputs, size_cycle  # noqa: E402
+from engine_design.hardware import HardwareInputs, size_hardware  # noqa: E402
+from engine_design.viewer import scene_spec, viewer_html  # noqa: E402
 from engine_design.propellants import PROPELLANTS  # noqa: E402
 from engine_design import plots  # noqa: E402
 from engine_design import house_style  # noqa: E402
@@ -111,6 +115,47 @@ with st.sidebar:
         l_star = st.number_input("L* (m)", value=1.0, min_value=0.2, max_value=3.0, step=0.05,
                                  disabled=not custom_lstar)
 
+    with st.expander("Hardware for the 3D engine"):
+        st.caption("Defaults are assumptions unless constants.py cites a source.")
+        ch_w = st.number_input("Channel width at throat (mm)", value=k.THROAT_CHANNEL_WIDTH_M * 1e3,
+                               min_value=0.2, max_value=5.0, step=0.1)
+        ch_land = st.number_input("Land width at throat (mm)", value=k.THROAT_LAND_WIDTH_M * 1e3,
+                                  min_value=0.2, max_value=5.0, step=0.1)
+        ch_ar = st.number_input("Channel height / width at throat", value=k.THROAT_CHANNEL_ASPECT_RATIO,
+                                min_value=0.5, max_value=12.0, step=0.5)
+        min_wall = st.number_input("Minimum hot wall (mm)", value=k.MIN_HOT_WALL_M * 1e3,
+                                   min_value=0.2, max_value=5.0, step=0.1)
+        safety = st.number_input("Safety factor on yield", value=k.HARDWARE_SAFETY_FACTOR,
+                                 min_value=1.0, max_value=4.0, step=0.1)
+        custom_allow = st.checkbox("Supply liner allowable stress", value=False)
+        liner_allow = st.number_input("Liner allowable stress (MPa)", value=70.0, min_value=5.0,
+                                      step=5.0, disabled=not custom_allow)
+        cool_ratio = st.number_input("Coolant inlet pressure / chamber pressure",
+                                     value=k.COOLANT_PRESSURE_RATIO, min_value=1.05, max_value=3.0, step=0.05)
+        inj_dp = st.number_input("Injector pressure drop (% of chamber pressure)",
+                                 value=k.INJECTOR_DP_FRACTION * 100, min_value=5.0, max_value=50.0, step=1.0)
+        inj_cd = st.number_input("Orifice discharge coefficient", value=k.ORIFICE_DISCHARGE_COEFFICIENT,
+                                 min_value=0.3, max_value=1.0, step=0.05)
+        lox_d = st.number_input("Oxygen orifice diameter (mm)", value=k.LOX_ORIFICE_DIAMETER_M * 1e3,
+                                min_value=0.5, max_value=20.0, step=0.5)
+        feed_v = st.number_input("Feed line velocity (m/s)", value=k.FEED_VELOCITY_M_S,
+                                 min_value=1.0, max_value=60.0, step=1.0)
+
+    with st.expander("Gas-generator cycle and turbopump"):
+        st.caption("All defaults here are assumptions.")
+        turb_T = st.number_input("Turbine inlet temperature (K)", value=k.TURBINE_INLET_T_K,
+                                 min_value=500.0, max_value=1600.0, step=25.0)
+        turb_pr = st.number_input("Turbine pressure ratio", value=k.TURBINE_PRESSURE_RATIO,
+                                  min_value=1.5, max_value=100.0, step=1.0)
+        turb_eta = st.number_input("Turbine efficiency", value=k.TURBINE_EFFICIENCY,
+                                   min_value=0.2, max_value=1.0, step=0.05)
+        pump_eta = st.number_input("Pump efficiency", value=k.PUMP_EFFICIENCY,
+                                   min_value=0.2, max_value=1.0, step=0.05)
+        tank_p = st.number_input("Pump inlet pressure (MPa)", value=k.PUMP_INLET_PRESSURE_PA / 1e6,
+                                 min_value=0.1, max_value=5.0, step=0.1)
+        rpm = st.number_input("Shaft speed (rpm)", value=k.SHAFT_SPEED_RPM,
+                              min_value=1000.0, max_value=120000.0, step=1000.0)
+
 fields = dict(propellants=propellants, thrust_N=thrust_kN * 1e3, thrust_condition=condition,
               p_c_Pa=p_c_MPa * 1e6, mixture_ratio=of, nozzle=nozzle, p_amb_Pa=p_amb_kPa * 1e3,
               bell_fraction=bell, contraction_ratio=cr, eta_c_star=eta_c, eta_CF=eta_cf,
@@ -137,8 +182,78 @@ m3.metric("Throat / exit D", f"{g.D_t_m*1e3:.1f} / {g.D_e_m*1e3:.0f} mm")
 m4.metric("Peak heat flux", f"{cool.profile.peak_q_W_m2/1e6:.1f} MW/m²")
 m5.metric("Coolant capacity / load", "n/a" if cool.capacity_ratio is None else f"{cool.capacity_ratio:.2f}")
 
-tabs = st.tabs(["Summary", "Contour", "Heat flux", "CF & Isp", "Losses",
-                "Compare to real engines", "Data"])
+hardware, hardware_error = None, None
+try:
+    hardware = size_hardware(design, HardwareInputs(
+        safety_factor=safety, liner_allowable_Pa=liner_allow * 1e6 if custom_allow else None,
+        min_hot_wall_m=min_wall / 1e3, throat_channel_width_m=ch_w / 1e3,
+        throat_land_width_m=ch_land / 1e3, throat_channel_aspect_ratio=ch_ar,
+        coolant_pressure_ratio=cool_ratio, injector_dp_fraction=inj_dp / 100,
+        discharge_coefficient=inj_cd, lox_orifice_diameter_m=lox_d / 1e3, feed_velocity_m_s=feed_v))
+except ValueError as err:
+    hardware_error = str(err)
+
+cycle, cycle_error = None, None
+if hardware is not None:
+    try:
+        cycle = size_cycle(design, hardware, CycleInputs(
+            pump_inlet_p_Pa=tank_p * 1e6, pump_efficiency=pump_eta, turbine_efficiency=turb_eta,
+            turbine_inlet_T_K=turb_T, turbine_pressure_ratio=turb_pr, shaft_speed_rpm=rpm))
+    except ValueError as err:
+        cycle_error = str(err)
+
+engine_tab, cycle_tab, *tabs = st.tabs(["3D engine", "Cycle", "Summary", "Contour", "Heat flux",
+                                        "CF & Isp", "Losses", "Compare to real engines", "Data"])
+with engine_tab:
+    if hardware is None:
+        st.error(f"**Cannot size the hardware:** {hardware_error}. "
+                 "Change the inputs under *Hardware for the 3D engine* in the sidebar.")
+    else:
+        if cycle is None:
+            st.warning(f"**Turbopump not drawn:** {cycle_error}.")
+        page = viewer_html(scene_spec(design, hardware, cycle))
+        if hasattr(st, "iframe"):
+            st.iframe(page, height=760)
+        else:  # Streamlit before st.iframe
+            st.components.v1.html(page, height=760)
+        st.caption("First-order hardware sizing on top of the design: hot wall from pressure bending "
+                   "across each channel, jacket from hoop stress, wall temperature drop from 1D "
+                   "conduction, injector orifices and feed lines from continuity. The gas-side wall "
+                   "temperature is still the assumed value; thermal stress, coolant heating along "
+                   "the channels and pressure drop are not solved. White parts are "
+                   "illustrative only.")
+with cycle_tab:
+    if cycle is None:
+        st.error(f"**Cannot balance the cycle:** {cycle_error or hardware_error}. Change the inputs "
+                 "under *Gas-generator cycle and turbopump* in the sidebar.")
+    else:
+        c1, c2, c3, c4 = st.columns(4)
+        c1.metric("Engine Isp (vac)", f"{cycle.engine_Isp_vac_s:.1f} s",
+                  f"{cycle.engine_Isp_vac_s - cycle.chamber_Isp_vac_s:.1f} s vs chamber", delta_color="off")
+        c2.metric("Gas generator flow", f"{cycle.gg_mdot_kg_s:.2f} kg/s",
+                  f"{100 * cycle.gg_flow_fraction:.1f} % of all propellant", delta_color="off")
+        c3.metric("Turbine power", f"{cycle.turbine_power_W / 1e3:.0f} kW")
+        c4.metric("Gas generator O/F", f"{cycle.gg_OF:.2f}")
+        st.dataframe(pd.DataFrame({
+            "": ["Flow (kg/s)", "Liquid density (kg/m³)", "Pressure in (MPa)", "Pressure out (MPa)",
+                 "Shaft power (kW)", "Impeller tip speed (m/s)", "Impeller diameter (mm)"],
+            "Oxygen pump": [f"{v:.4g}" for v in (
+                cycle.ox_pump.mdot_kg_s, cycle.ox_pump.density_kg_m3, cycle.ox_pump.p_in_Pa / 1e6,
+                cycle.ox_pump.p_out_Pa / 1e6, cycle.ox_pump.power_W / 1e3,
+                cycle.ox_pump.tip_speed_m_s, cycle.ox_pump.impeller_d_m * 1e3)],
+            "Fuel pump": [f"{v:.4g}" for v in (
+                cycle.fuel_pump.mdot_kg_s, cycle.fuel_pump.density_kg_m3, cycle.fuel_pump.p_in_Pa / 1e6,
+                cycle.fuel_pump.p_out_Pa / 1e6, cycle.fuel_pump.power_W / 1e3,
+                cycle.fuel_pump.tip_speed_m_s, cycle.fuel_pump.impeller_d_m * 1e3)],
+        }), hide_index=True, width="stretch")
+        st.caption(
+            f"Gas-generator cycle, steady power balance. The turbine gas leaves at "
+            f"{cycle.turbine_exit_T_K:.0f} K and {cycle.turbine_exit_p_Pa / 1e6:.2f} MPa and is dumped "
+            f"through its own nozzle at {cycle.exhaust_Isp_vac_s:.0f} s vacuum Isp, which is why engine "
+            "Isp is below chamber Isp. Efficiencies, turbine inlet temperature and pressure ratio are "
+            "assumptions. Pumps are single-stage and incompressible, which is optimistic for liquid "
+            "hydrogen. CEA equilibrium is unreliable for very fuel-rich hydrocarbons, so the gas "
+            "generator O/F for RP-1 and methane is an estimate. Not validated against a real engine.")
 with tabs[0]:
     st.code(design.summary(), language=None)
 with tabs[1]:
@@ -186,5 +301,18 @@ with tabs[6]:
         "peak_q_W_m2": profile.peak_q_W_m2, "heat_load_W": cool.heat_load_W,
         "capacity_ratio": cool.capacity_ratio,
     }
+    if cycle is not None:
+        summary["gas_generator_cycle"] = {
+            "engine_Isp_vac_s": cycle.engine_Isp_vac_s, "engine_Isp_amb_s": cycle.engine_Isp_amb_s,
+            "gg_mdot_kg_s": cycle.gg_mdot_kg_s, "gg_OF": cycle.gg_OF,
+            "turbine_power_W": cycle.turbine_power_W}
+    if hardware is not None:
+        w = hardware.wall
+        wall_df = pd.DataFrame({"x_m": w.x_m, "r_gas_m": w.r_gas_m, "hot_wall_m": w.hot_wall_m,
+                                "channel_width_m": w.channel_width_m, "land_width_m": w.land_width_m,
+                                "jacket_m": w.jacket_m, "p_gas_Pa": w.p_gas_Pa,
+                                "wall_dT_K": w.wall_dT_K})
+        st.download_button("Download wall build-up along the engine (CSV)",
+                           wall_df.to_csv(index=False), "wall_build_up.csv", "text/csv")
     st.download_button("Download summary (JSON)", json.dumps(summary, indent=2, default=float),
                        "engine_summary.json", "application/json")
