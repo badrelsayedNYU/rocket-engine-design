@@ -13,9 +13,12 @@ import pandas as pd  # noqa: E402
 import streamlit as st  # noqa: E402
 
 from engine_design import EngineRequirements, design_engine  # noqa: E402
+from engine_design import constants as k  # noqa: E402
 from engine_design.constants import (COMBUSTION_EFFICIENCY, DEFAULT_BELL_FRACTION,  # noqa: E402
                                      DEFAULT_CONTRACTION_RATIO, NOZZLE_EFFICIENCY,
                                      STANDARD_ATMOSPHERE_PA, WALL_TEMPERATURE_K)
+from engine_design.hardware import HardwareInputs, size_hardware  # noqa: E402
+from engine_design.viewer import scene_spec, viewer_html  # noqa: E402
 from engine_design.propellants import PROPELLANTS  # noqa: E402
 from engine_design import plots  # noqa: E402
 from engine_design import house_style  # noqa: E402
@@ -111,6 +114,32 @@ with st.sidebar:
         l_star = st.number_input("L* (m)", value=1.0, min_value=0.2, max_value=3.0, step=0.05,
                                  disabled=not custom_lstar)
 
+    with st.expander("Hardware for the 3D engine"):
+        st.caption("Defaults are assumptions unless constants.py cites a source.")
+        ch_w = st.number_input("Channel width at throat (mm)", value=k.THROAT_CHANNEL_WIDTH_M * 1e3,
+                               min_value=0.2, max_value=5.0, step=0.1)
+        ch_land = st.number_input("Land width at throat (mm)", value=k.THROAT_LAND_WIDTH_M * 1e3,
+                                  min_value=0.2, max_value=5.0, step=0.1)
+        ch_ar = st.number_input("Channel height / width at throat", value=k.THROAT_CHANNEL_ASPECT_RATIO,
+                                min_value=0.5, max_value=12.0, step=0.5)
+        min_wall = st.number_input("Minimum hot wall (mm)", value=k.MIN_HOT_WALL_M * 1e3,
+                                   min_value=0.2, max_value=5.0, step=0.1)
+        safety = st.number_input("Safety factor on yield", value=k.HARDWARE_SAFETY_FACTOR,
+                                 min_value=1.0, max_value=4.0, step=0.1)
+        custom_allow = st.checkbox("Supply liner allowable stress", value=False)
+        liner_allow = st.number_input("Liner allowable stress (MPa)", value=70.0, min_value=5.0,
+                                      step=5.0, disabled=not custom_allow)
+        cool_ratio = st.number_input("Coolant inlet pressure / chamber pressure",
+                                     value=k.COOLANT_PRESSURE_RATIO, min_value=1.05, max_value=3.0, step=0.05)
+        inj_dp = st.number_input("Injector pressure drop (% of chamber pressure)",
+                                 value=k.INJECTOR_DP_FRACTION * 100, min_value=5.0, max_value=50.0, step=1.0)
+        inj_cd = st.number_input("Orifice discharge coefficient", value=k.ORIFICE_DISCHARGE_COEFFICIENT,
+                                 min_value=0.3, max_value=1.0, step=0.05)
+        lox_d = st.number_input("Oxygen orifice diameter (mm)", value=k.LOX_ORIFICE_DIAMETER_M * 1e3,
+                                min_value=0.5, max_value=20.0, step=0.5)
+        feed_v = st.number_input("Feed line velocity (m/s)", value=k.FEED_VELOCITY_M_S,
+                                 min_value=1.0, max_value=60.0, step=1.0)
+
 fields = dict(propellants=propellants, thrust_N=thrust_kN * 1e3, thrust_condition=condition,
               p_c_Pa=p_c_MPa * 1e6, mixture_ratio=of, nozzle=nozzle, p_amb_Pa=p_amb_kPa * 1e3,
               bell_fraction=bell, contraction_ratio=cr, eta_c_star=eta_c, eta_CF=eta_cf,
@@ -137,8 +166,35 @@ m3.metric("Throat / exit D", f"{g.D_t_m*1e3:.1f} / {g.D_e_m*1e3:.0f} mm")
 m4.metric("Peak heat flux", f"{cool.profile.peak_q_W_m2/1e6:.1f} MW/m²")
 m5.metric("Coolant capacity / load", "n/a" if cool.capacity_ratio is None else f"{cool.capacity_ratio:.2f}")
 
-tabs = st.tabs(["Summary", "Contour", "Heat flux", "CF & Isp", "Losses",
-                "Compare to real engines", "Data"])
+hardware, hardware_error = None, None
+try:
+    hardware = size_hardware(design, HardwareInputs(
+        safety_factor=safety, liner_allowable_Pa=liner_allow * 1e6 if custom_allow else None,
+        min_hot_wall_m=min_wall / 1e3, throat_channel_width_m=ch_w / 1e3,
+        throat_land_width_m=ch_land / 1e3, throat_channel_aspect_ratio=ch_ar,
+        coolant_pressure_ratio=cool_ratio, injector_dp_fraction=inj_dp / 100,
+        discharge_coefficient=inj_cd, lox_orifice_diameter_m=lox_d / 1e3, feed_velocity_m_s=feed_v))
+except ValueError as err:
+    hardware_error = str(err)
+
+engine_tab, *tabs = st.tabs(["3D engine", "Summary", "Contour", "Heat flux", "CF & Isp", "Losses",
+                             "Compare to real engines", "Data"])
+with engine_tab:
+    if hardware is None:
+        st.error(f"**Cannot size the hardware:** {hardware_error}. "
+                 "Change the inputs under *Hardware for the 3D engine* in the sidebar.")
+    else:
+        page = viewer_html(scene_spec(design, hardware))
+        if hasattr(st, "iframe"):
+            st.iframe(page, height=760)
+        else:  # Streamlit before st.iframe
+            st.components.v1.html(page, height=760)
+        st.caption("First-order hardware sizing on top of the design: hot wall from pressure bending "
+                   "across each channel, jacket from hoop stress, wall temperature drop from 1D "
+                   "conduction, injector orifices and feed lines from continuity. The gas-side wall "
+                   "temperature is still the assumed value; thermal stress, coolant heating along "
+                   "the channels and pressure drop are not solved. Sand-coloured parts are "
+                   "illustrative only.")
 with tabs[0]:
     st.code(design.summary(), language=None)
 with tabs[1]:
@@ -186,5 +242,13 @@ with tabs[6]:
         "peak_q_W_m2": profile.peak_q_W_m2, "heat_load_W": cool.heat_load_W,
         "capacity_ratio": cool.capacity_ratio,
     }
+    if hardware is not None:
+        w = hardware.wall
+        wall_df = pd.DataFrame({"x_m": w.x_m, "r_gas_m": w.r_gas_m, "hot_wall_m": w.hot_wall_m,
+                                "channel_width_m": w.channel_width_m, "land_width_m": w.land_width_m,
+                                "jacket_m": w.jacket_m, "p_gas_Pa": w.p_gas_Pa,
+                                "wall_dT_K": w.wall_dT_K})
+        st.download_button("Download wall build-up along the engine (CSV)",
+                           wall_df.to_csv(index=False), "wall_build_up.csv", "text/csv")
     st.download_button("Download summary (JSON)", json.dumps(summary, indent=2, default=float),
                        "engine_summary.json", "application/json")

@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Engine build</title>
+<style>
+  :root { --ink:#1f2933; --muted:#5b6770; --line:#d5dae0; --panel:#ffffff; --bg:#f3f4f6; --accent:#332288; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { font: 14px/1.4 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; color: var(--ink);
+         background: var(--panel); display: flex; flex-direction: column; }
+  #toolbar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 8px 10px;
+             border-bottom: 1px solid var(--line); }
+  #toolbar .group { display: flex; gap: 6px; align-items: center; }
+  button { font: inherit; color: var(--ink); background: #fff; border: 1px solid #b6bec7; border-radius: 6px;
+           padding: 6px 10px; cursor: pointer; min-height: 34px; }
+  button:hover { background: #eef0f3; }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover { background: #281a6e; }
+  button:disabled { opacity: .45; cursor: default; }
+  label { display: flex; gap: 6px; align-items: center; }
+  input[type=range] { width: 110px; }
+  #step { min-width: 13.5em; color: var(--muted); }
+  #main { flex: 1; min-height: 0; display: flex; }
+  #stage { position: relative; flex: 1; min-width: 0; background: var(--bg); }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+  #hint { position: absolute; left: 10px; bottom: 8px; color: var(--muted); font-size: 12px;
+          background: rgba(255,255,255,.85); padding: 2px 6px; border-radius: 4px; pointer-events: none; }
+  #key { position: absolute; left: 10px; top: 8px; font-size: 12px; background: rgba(255,255,255,.85);
+         padding: 4px 8px; border-radius: 4px; pointer-events: none; }
+  #key i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin: 0 4px 0 8px;
+           border: 1px solid rgba(0,0,0,.25); }
+  #key i:first-child { margin-left: 0; }
+  #nogl { position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+          padding: 20px; text-align: center; color: var(--muted); }
+  aside { width: 330px; border-left: 1px solid var(--line); overflow-y: auto; padding: 10px 12px; }
+  h2 { font-size: 15px; margin: 0 0 4px; }
+  h3 { font-size: 12px; margin: 14px 0 4px; color: var(--muted); font-weight: 600; text-transform: none; }
+  p { margin: 4px 0 8px; }
+  .badge { display: inline-block; font-size: 12px; padding: 1px 7px; border-radius: 10px; margin-bottom: 4px; }
+  .badge.sized { background: #dcefe6; color: #0f5132; }
+  .badge.illustrative { background: #ece7dc; color: #5a4a22; }
+  table { border-collapse: collapse; width: 100%; }
+  td { padding: 3px 0; vertical-align: top; border-top: 1px solid #eceff2; }
+  td:last-child { text-align: right; padding-left: 10px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { display: flex; align-items: center; gap: 6px; border-top: 1px solid #eceff2; }
+  li button { flex: 1; text-align: left; border: 0; background: none; padding: 6px 4px; border-radius: 4px; }
+  li button[aria-current=true] { background: #e9e6f7; font-weight: 600; }
+  li small { color: var(--muted); }
+  .notes { background: #fff6dd; border: 1px solid #ecd9a0; border-radius: 6px; padding: 6px 8px; margin: 0 0 8px; }
+  @media (max-width: 720px) {
+    #main { flex-direction: column; }
+    #stage { flex: 0 0 52%; }
+    aside { width: auto; flex: 1; border-left: 0; border-top: 1px solid var(--line); }
+    input[type=range] { width: 84px; }
+    #step { min-width: 0; }
+  }
+</style>
+</head>
+<body>
+<div id="toolbar">
+  <div class="group">
+    <button id="apart" class="primary">Take apart</button>
+    <button id="together">Put back together</button>
+  </div>
+  <label>Spread <input id="spread" type="range" min="0" max="100" value="0" aria-label="How far apart the parts are"></label>
+  <label><input id="cut" type="checkbox" checked> Cutaway</label>
+  <div class="group">
+    <button id="prev" aria-label="Previous build step">&#9664;</button>
+    <span id="step"></span>
+    <button id="next" aria-label="Next build step">&#9654;</button>
+  </div>
+  <button id="reset">Reset view</button>
+</div>
+<div id="main">
+  <div id="stage">
+    <canvas id="c"></canvas>
+    <div id="key"><i style="background:#d8cfbd"></i>Sand-coloured parts are illustrative only</div>
+    <div id="hint">Drag to turn, scroll or pinch to zoom, click a part</div>
+    <div id="nogl">This browser could not start 3D graphics (WebGL), so the engine cannot be drawn here.</div>
+  </div>
+  <aside>
+    <div id="notes"></div>
+    <section id="detail" aria-live="polite"></section>
+    <h3>Parts, in build order. Untick one to take it off.</h3>
+    <ul id="parts"></ul>
+  </aside>
+</div>
+<script>/*__THREE__*/</script>
+<script>const SCENE = /*__SCENE__*/null;</script>
+<script>
+(function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const canvas = $("c"), stage = $("stage");
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  } catch (err) {
+    $("nogl").style.display = "flex";
+    return;
+  }
+  renderer.localClippingEnabled = true;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xf3f4f6);
+  const camera = new THREE.PerspectiveCamera(32, 1, SCENE.size / 200, SCENE.size * 60);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f98, 0.95));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.5);
+  camera.add(sun); sun.position.set(-0.4, 0.8, 1);
+  scene.add(camera);
+
+  // Engine coordinates (x along the axis, exit positive) to the view: nozzle down.
+  const V = (p) => new THREE.Vector3(p[1], -p[0], p[2]);
+  const Y = new THREE.Vector3(0, 1, 0);
+
+  function material(color) {
+    return new THREE.MeshStandardMaterial({ color, metalness: 0.25, roughness: 0.55,
+                                            side: THREE.DoubleSide, transparent: true });
+  }
+  function cylinder(a, b, r, mat) {
+    const A = V(a), B = V(b), dir = B.clone().sub(A), len = dir.length();
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 40), mat);
+    mesh.position.copy(A).addScaledVector(dir, 0.5);
+    mesh.quaternion.setFromUnitVectors(Y, dir.normalize());
+    return mesh;
+  }
+  function ribs(m, mat) {
+    // One land along the wall at angle 0, then copied round the axis.
+    const pos = [], s = m.stations;
+    const corner = (i, k) => { const [x, r0, r1, h] = s[i];
+      return [[-h, -x, r0], [h, -x, r0], [h, -x, r1], [-h, -x, r1]][k]; };
+    for (let i = 0; i < s.length - 1; i++) for (let k = 0; k < 4; k++) {
+      const a = corner(i, k), b = corner(i, (k + 1) % 4), c = corner(i + 1, (k + 1) % 4), d = corner(i + 1, k);
+      pos.push(...a, ...b, ...c, ...a, ...c, ...d);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    geo.computeVertexNormals();
+    const mesh = new THREE.InstancedMesh(geo, mat, m.n), q = new THREE.Matrix4();
+    for (let i = 0; i < m.n; i++) mesh.setMatrixAt(i, q.makeRotationY(2 * Math.PI * i / m.n));
+    return mesh;
+  }
+  function instanced(geo, mat, points, place) {
+    const mesh = new THREE.InstancedMesh(geo, mat, points.length), q = new THREE.Matrix4();
+    points.forEach((p, i) => mesh.setMatrixAt(i, place(q, p)));
+    return mesh;
+  }
+  const CUT_ANGLES = [0, Math.PI / 2];   // the open quadrant lies between these
+
+  function build(part) {
+    const group = new THREE.Group();
+    const mat = material(part.color), dark = material("#22262b");
+    const cutCaps = [];
+    for (const m of part.meshes) {
+      if (m.type === "lathe") {
+        const pts = m.profile.map(([x, r]) => new THREE.Vector2(r, -x));
+        const full = m.phi >= 2 * Math.PI - 1e-6;
+        group.add(new THREE.Mesh(new THREE.LatheGeometry(pts.concat([pts[0]]), full ? 128 : 64, m.phi0, m.phi), mat));
+        const face = new THREE.ShapeGeometry(new THREE.Shape(pts));
+        const cap = (phi, list) => { const c = new THREE.Mesh(face, mat); c.rotation.y = phi - Math.PI / 2;
+                                     c.userData.cap = true; group.add(c); if (list) list.push(c); };
+        if (!full) { cap(m.phi0); cap(m.phi0 + m.phi); }
+        for (const phi of CUT_ANGLES) {
+          const rel = ((phi - m.phi0) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
+          if (full || (rel > 1e-6 && rel < m.phi - 1e-6)) cap(phi, cutCaps);
+        }
+      } else if (m.type === "ribs") {
+        group.add(ribs(m, mat));
+      } else if (m.type === "torus") {
+        const t = new THREE.Mesh(new THREE.TorusGeometry(m.R, m.r, 20, 120), mat);
+        t.rotation.x = Math.PI / 2; t.position.y = -m.x; group.add(t);
+      } else if (m.type === "cyl") {
+        group.add(cylinder(m.a, m.b, m.r, mat));
+      } else if (m.type === "sphere") {
+        const s = new THREE.Mesh(new THREE.SphereGeometry(m.r, 32, 20), mat);
+        s.position.copy(V(m.c)); group.add(s);
+      } else if (m.type === "tubes") {
+        const len = Math.abs(m.x1 - m.x0), geo = new THREE.CylinderGeometry(m.r, m.r, len, 12);
+        group.add(instanced(geo, mat, m.points, (q, p) => q.makeTranslation(p[0], -(m.x0 + m.x1) / 2, p[1])));
+      } else if (m.type === "rings") {
+        const geo = m.r_in > 0 ? new THREE.RingGeometry(m.r_in, m.r_out, 20) : new THREE.CircleGeometry(m.r_out, 20);
+        geo.rotateX(Math.PI / 2);
+        const lift = SCENE.size * 4e-4 * (m.r_in > 0 ? 1 : 1.5);
+        group.add(instanced(geo, dark, m.points, (q, p) => q.makeTranslation(p[0], -m.x - lift, p[1])));
+      }
+    }
+    // Cutaway: hide the quadrant between the two cut angles, in the part's own frame.
+    const planes = [new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0), new THREE.Plane(new THREE.Vector3(0, 0, -1), 0)];
+    for (const mm of [mat, dark]) { mm.clippingPlanes = planes; mm.clipIntersection = true; }
+    scene.add(group);
+    return { spec: part, group, mats: [mat, dark], planes, cutCaps, pos: 0, alpha: 1, off: false,
+             explode: V(part.explode) };
+  }
+
+  const parts = SCENE.parts.map(build);
+  const byId = Object.fromEntries(parts.map((p) => [p.spec.id, p]));
+  const state = { spread: 0, cut: true, selected: null, step: parts.length, station: null };
+
+  // ---- camera: orbit about the engine's middle ----
+  // The view widens as the parts spread, so the whole engine stays in frame.
+  function extent(spread) {
+    const box = new THREE.Box3();
+    parts.forEach((p) => { p.group.position.copy(p.explode).multiplyScalar(spread); p.group.updateMatrixWorld(true);
+                           box.expandByObject(p.group); });
+    return { centre: box.getCenter(new THREE.Vector3()), size: box.getSize(new THREE.Vector3()).length() };
+  }
+  const apart = extent(1), fitted = extent(0);
+  const centre = new THREE.Vector3();
+  const HOME = { theta: 0.75, phi: 1.25, dist: fitted.size * 1.75 };
+  const view = Object.assign({}, HOME);
+  function placeCamera() {
+    const spread = Math.min(1, Math.max(0, ...parts.filter((p) => !p.off).map((p) => p.pos)));
+    centre.lerpVectors(fitted.centre, apart.centre, spread);
+    const reach = view.dist * (1 + (apart.size / fitted.size - 1) * spread);
+    const s = Math.sin(view.phi);
+    camera.position.set(centre.x + reach * s * Math.sin(view.theta), centre.y + reach * Math.cos(view.phi),
+                        centre.z + reach * s * Math.cos(view.theta));
+    camera.lookAt(centre);
+  }
+
+  // ---- animation: runs only while something is moving ----
+  let frame = 0, last = 0;
+  function invalidate() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } }
+  function tick(now) {
+    frame = 0;
+    const k = Math.min(1, (now - last) / 1000 * 7); last = now;
+    let moving = false;
+    for (const p of parts) {
+      const posT = p.off ? 1.9 : state.spread, alphaT = p.off ? 0 : 1;
+      p.pos += (posT - p.pos) * k; p.alpha += (alphaT - p.alpha) * k;
+      if (Math.abs(posT - p.pos) < 1e-3) p.pos = posT; else moving = true;
+      if (Math.abs(alphaT - p.alpha) < 1e-2) p.alpha = alphaT; else moving = true;
+      p.group.position.copy(p.explode).multiplyScalar(p.pos);
+      p.group.visible = p.alpha > 0;
+      const selected = state.selected === p.spec.id;
+      for (const m of p.mats) { m.opacity = p.alpha; m.depthWrite = p.alpha > 0.6;
+                                m.emissive.setHex(selected ? 0x333333 : 0x000000); }
+      // Clipping planes are in world space, so carry them with the part.
+      p.planes[0].constant = state.cut ? p.group.position.x : 1e9;
+      p.planes[1].constant = state.cut ? p.group.position.z : 1e9;
+      for (const c of p.cutCaps) c.visible = state.cut;
+    }
+    placeCamera();
+    renderer.render(scene, camera);
+    if (moving) invalidate();
+  }
+  function resize() {
+    const w = stage.clientWidth, h = stage.clientHeight;
+    if (!w || !h) return;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h; camera.updateProjectionMatrix();
+    invalidate();
+  }
+  new ResizeObserver(resize).observe(stage);
+
+  // ---- pointer: turn, zoom, click ----
+  const pointers = new Map(); let moved = 0, pinch = 0;
+  canvas.addEventListener("pointerdown", (e) => { canvas.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, [e.clientX, e.clientY]); moved = 0; pinch = 0; });
+  canvas.addEventListener("pointermove", (e) => {
+    const prev = pointers.get(e.pointerId); if (!prev) return;
+    pointers.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pointers.size === 1) {
+      const dx = e.clientX - prev[0], dy = e.clientY - prev[1]; moved += Math.abs(dx) + Math.abs(dy);
+      view.theta -= dx * 0.008; view.phi = Math.min(Math.PI - 0.05, Math.max(0.05, view.phi - dy * 0.008));
+    } else if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      if (pinch) zoom(pinch / d); pinch = d; moved += 10;
+    }
+    invalidate();
+  });
+  const release = (e) => { pointers.delete(e.pointerId); pinch = 0; };
+  canvas.addEventListener("pointerup", (e) => { const click = pointers.size === 1 && moved < 6; release(e);
+                                                if (click) pick(e); });
+  canvas.addEventListener("pointercancel", release);
+  canvas.addEventListener("wheel", (e) => { e.preventDefault(); zoom(Math.exp(e.deltaY * 0.0012)); invalidate(); },
+                          { passive: false });
+  function zoom(f) { view.dist = Math.min(HOME.dist * 4, Math.max(HOME.dist * 0.08, view.dist * f)); }
+
+  const ray = new THREE.Raycaster();
+  const marker = new THREE.Mesh(new THREE.SphereGeometry(SCENE.size * 0.007, 16, 12),
+                                new THREE.MeshBasicMaterial({ color: 0x111111 }));
+  marker.visible = false; marker.raycast = () => {};
+  function pick(e) {
+    const rect = canvas.getBoundingClientRect();
+    ray.setFromCamera(new THREE.Vector2((e.clientX - rect.left) / rect.width * 2 - 1,
+                                        -((e.clientY - rect.top) / rect.height * 2 - 1)), camera);
+    let best = null;
+    for (const p of parts) {
+      if (p.off) continue;
+      for (const hit of ray.intersectObject(p.group, true)) {
+        const local = hit.point.clone().sub(p.group.position);
+        // Skip surfaces the cutaway has removed (caps on the cut faces stay).
+        if (state.cut && !hit.object.userData.cap && local.x > 0 && local.z > 0) continue;
+        if (!best || hit.distance < best.hit.distance) best = { p, hit, local };
+        break;
+      }
+    }
+    if (!best) return select(null);
+    state.station = best.p.spec.stations ? nearestStation(-best.local.y) : null;
+    marker.visible = state.station !== null;
+    if (marker.visible) { best.p.group.add(marker); marker.position.copy(best.local); }
+    select(best.p.spec.id, true);
+  }
+  function nearestStation(x) {
+    const xs = SCENE.stations.x; let i = 0;
+    for (let j = 1; j < xs.length; j++) if (Math.abs(xs[j] - x) < Math.abs(xs[i] - x)) i = j;
+    return i;
+  }
+
+  // ---- side panel ----
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const rows = (list) => "<table>" + list.map(([a, b]) => `<tr><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join("") + "</table>";
+  const mm = (v, d) => (v * 1e3).toFixed(d === undefined ? 2 : d) + " mm";
+  function showDetail() {
+    const el = $("detail"), p = byId[state.selected];
+    if (!p) {
+      el.innerHTML = `<h2>${esc(SCENE.title)}</h2><p>Click a part, on the engine or in the list, to see its sizes. ` +
+        `Take the engine apart with the buttons above, or untick single parts in the list.</p>`;
+      return;
+    }
+    const s = p.spec, sized = s.kind === "sized";
+    let html = `<h2>${esc(s.name)}</h2><span class="badge ${s.kind}">${sized ? "Sized by the model" : "Illustrative only, not sized"}</span>` +
+               `<p>${esc(s.about)}</p>`;
+    if (s.stations && state.station !== null) {
+      const st = SCENE.stations, i = state.station;
+      html += `<h3>Wall at the point you clicked</h3>` + rows([
+        ["Distance from the throat", mm(st.x[i], 1)],
+        ["Hot wall thickness", mm(st.hot_wall[i])],
+        ["Channel width × height", `${(st.channel_width[i] * 1e3).toFixed(2)} × ${(st.channel_height * 1e3).toFixed(2)} mm`],
+        ["Land between channels", mm(st.land[i])],
+        ["Jacket thickness", mm(st.jacket[i])],
+        ["Heat flux into the wall", (st.q[i] / 1e6).toFixed(1) + " MW/m²"],
+        ["Temperature drop through the hot wall", st.dT[i].toFixed(0) + " K"]]) + `<h3>Whole part</h3>`;
+    }
+    if (s.dims.length) html += rows(s.dims);
+    html += `<p style="margin-top:10px"><button id="toggle">${p.off ? "Put this part back" : "Take this part off"}</button></p>`;
+    el.innerHTML = html;
+    $("toggle").onclick = () => setOff(p, !p.off);
+  }
+  function showList() {
+    $("parts").innerHTML = parts.map((p, i) =>
+      `<li><input type="checkbox" data-i="${i}" ${p.off ? "" : "checked"} aria-label="${esc(p.spec.name)} fitted">` +
+      `<button data-i="${i}" aria-current="${state.selected === p.spec.id}">${i + 1}. ${esc(p.spec.name)}` +
+      `${p.spec.kind === "sized" ? "" : " <small>(illustrative)</small>"}</button></li>`).join("");
+  }
+  $("parts").addEventListener("click", (e) => {
+    const i = e.target.dataset.i; if (i === undefined) return;
+    if (e.target.tagName === "INPUT") setOff(parts[i], !e.target.checked);
+    else select(parts[i].spec.id);
+  });
+  function select(id, keepStation) {
+    if (!keepStation) { state.station = null; marker.visible = false; }
+    state.selected = id; showDetail(); showList(); invalidate();
+  }
+  function showStep() {
+    const fitted = parts.filter((p) => !p.off).length;
+    const inOrder = parts.every((p, i) => p.off === (i >= fitted));
+    $("step").textContent = !inOrder ? `${fitted} of ${parts.length} parts fitted`
+      : fitted === 0 ? "Build step 0: nothing fitted"
+      : `Build step ${fitted} of ${parts.length}: ${parts[fitted - 1].spec.name}`;
+    $("prev").disabled = fitted === 0; $("next").disabled = fitted === parts.length;
+  }
+  function setOff(p, off) { p.off = off; refresh(); }
+  function refresh() { showStep(); showList(); showDetail(); invalidate(); }
+  function setStep(n) { parts.forEach((p, i) => { p.off = i >= n; }); refresh(); }
+  function setSpread(v) { state.spread = v; $("spread").value = Math.round(v * 100); invalidate(); }
+
+  $("apart").onclick = () => setSpread(1);
+  $("together").onclick = () => { parts.forEach((p) => { p.off = false; }); setSpread(0); refresh(); };
+  $("spread").oninput = (e) => { state.spread = e.target.value / 100; invalidate(); };
+  $("cut").onchange = (e) => { state.cut = e.target.checked; invalidate(); };
+  $("prev").onclick = () => setStep(Math.max(0, parts.filter((p) => !p.off).length - 1));
+  $("next").onclick = () => setStep(Math.min(parts.length, parts.filter((p) => !p.off).length + 1));
+  $("reset").onclick = () => { Object.assign(view, HOME); invalidate(); };
+
+  if (SCENE.notes.length) $("notes").innerHTML = `<div class="notes">${SCENE.notes.map(esc).join("<br>")}</div>`;
+  refresh(); resize();
+  window.engineViewer = { parts, state, view, select, setStep, setSpread, invalidate };
+})();
+</script>
+</body>
+</html>

@@ -88,11 +88,19 @@ Fortran compiler (tested with Python 3.14.4 and gfortran on macOS).
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -e '.[dev,cea,app]'
-python -m pytest -q                     # 191 tests
+python -m pytest -q                     # 208 tests
 streamlit run app.py                    # web app
 python validation/run_validation.py     # validation table and plot
 python examples/stage1_combustion.py    # ... through stage5_cooling.py: every figure
 ```
+
+**3D engine.** The app's first tab draws the sized engine as parts: liner with
+cooling channels, two jacket halves, fuel inlet manifold, injector face plate,
+injector body with oxygen posts, and oxygen dome. Take it apart, put it back
+together, step through the build order, take single parts off, cut it open, and
+click a part for its sizes. Clicking the liner or jacket gives the wall at that
+point. The valves, igniter and gimbal mount are sand-coloured and illustrative
+only.
 
 **Web app.** The sidebar takes propellants, thrust and thrust condition, chamber
 pressure, O/F (optimized or fixed), nozzle (matched or fixed ε), efficiencies,
@@ -165,7 +173,28 @@ Streamlit Community Cloud.
   temperature, methane also at its 625 K equation-of-state limit and RP-1 at
   its ~600 K decomposition limit, so the ratio is an upper bound.
 
-### 6. Validation ([validation/](validation/))
+### 6. Hardware build ([hardware.py](src/engine_design/hardware.py), [viewer.py](src/engine_design/viewer.py))
+First-order sizes on top of a finished design, so the engine can be drawn as parts.
+- **Channels:** the count is set at the throat by the chosen channel and land
+  width (1.0 mm each by default; the milling limit in NASA TM-107473 is 0.51 mm).
+  The count and channel height stay constant, so channels widen with radius.
+- **Hot wall:** the wall over a channel is a beam built in at both lands,
+  t = w·√(Δp/2σ), with Δp the coolant pressure minus the local gas pressure, or
+  the minimum gauge if that is thicker. σ is GRCop-84 yield at the assumed wall
+  temperature over a safety factor. The wide channels at the exit need the
+  thickest wall (example engine: 0.70 mm at the throat, 1.15 mm at the exit).
+- **Jacket:** hoop stress at coolant pressure, t = p·r/σ, Inconel 718.
+- **Wall temperature drop:** 1D conduction, ΔT = q·t/k, with the Bartz heat flux
+  (example engine: 184 K at the throat).
+- **Injector:** orifice areas A = ṁ/(C_d·√(2ρΔp)) at a pressure drop of 20 % of
+  p_c, split over coaxial elements. The fuel state comes from an energy balance
+  over the jacket, h_out = h_in + Q/ṁ_fuel.
+- **Feed lines and manifolds:** continuity at a chosen feed velocity.
+- Material data and fabrication limits are cited in `constants.py`; the safety
+  factor, minimum gauges, pressure ratios, discharge coefficient and feed
+  velocity are labelled assumptions and are inputs in the app.
+
+### 7. Validation ([validation/](validation/))
 Each engine runs through `evaluate_performance`, the same code path
 `design_engine` uses, without building a contour. λ comes from the chart only
 where it applies (Merlin, ε = 16); elsewhere it is a labeled assumption.
@@ -260,6 +289,13 @@ efficiency assumptions move the answer more than any operating-point input.
   an upper bound. RP-1 has no verified c_p default (the primary dataset, Abdulagatov
   & Azizov, *Fuel* 2011, could not be accessed), so RP-1 designs report no
   capacity ratio unless c_p is supplied. No verified methane coking limit is encoded.
+- **The hardware build is first-order sizing, not a detailed design.** The
+  gas-side wall temperature is still assumed, coolant pressure is uniform, and
+  coolant heating along the channels, pressure drop, thermal stress, fatigue
+  and buckling are not solved. The injector uses the incompressible orifice
+  equation even where the fuel arrives as a gas. Plate thicknesses, the dome
+  shape, valves, igniter and gimbal mount are drawn, not sized. There are no
+  turbopumps yet. The hardware sizes are not validated against a real engine.
 - **Validation data quality varies.** RS-25 and RL10B-2 are primary-sourced;
   the Merlin is secondary with an assumed O/F.
 - **CEA shares Fortran state.** Calls are serialized; do not run other RocketCEA
@@ -267,7 +303,7 @@ efficiency assumptions move the answer more than any operating-point input.
 
 ## Verification
 
-191 tests (`python -m pytest -q`), each against an independent answer:
+208 tests (`python -m pytest -q`), each against an independent answer:
 - **Thermochemistry:** a perfect-gas hand calculation, published RocketCEA
   examples, the c* cross-check, unit identities, frozen-state consistency, and
   the O/F optimum against a dense grid.
@@ -280,6 +316,10 @@ efficiency assumptions move the answer more than any operating-point input.
   hand-calculated loss split, identity at unit efficiency.
 - **Cooling:** the Bartz/Nusselt identity, σ and T_aw hand values, exact frustum
   heat load, peak location, and CoolProp against the NIST WebBook.
+- **Hardware:** hand values for the beam, hoop, orifice and pipe formulas, channel
+  and land widths filling the circumference, mass conservation through the
+  injector and feed lines, the jacket energy balance against CoolProp, no
+  extrapolated yield data, and the drawn liner matching the sized contour.
 - **Validation:** source and label integrity, unit conversions, ideal shifting
   above every published value, and the validation path reproducing `design_engine`.
 - **App:** headless Streamlit runs with default inputs, outside-chart inputs and
@@ -289,7 +329,9 @@ efficiency assumptions move the answer more than any operating-point input.
 
 ```
 src/engine_design/   constants, propellants, thermo, nozzle, atmosphere, sizing,
-                     losses, cooling, design (EngineRequirements → EngineDesign), plots
+                     losses, cooling, design (EngineRequirements → EngineDesign), plots,
+                     hardware (wall, channels, injector, feed), viewer (3D parts),
+                     static/ (3D page and vendored three.js r160, MIT)
 validation/          engines.yaml (sourced data), run_validation.py, results.md
 examples/            stage1–stage5 scripts that regenerate every figure
 tests/               pytest suite
@@ -315,6 +357,11 @@ docs/references/     source images for the digitized SP-125 charts
 - Setzmann, U., Wagner, W., *J. Phys. Chem. Ref. Data* 20(6), 1991 (methane EOS).
 - [Roback, Szetela & Spadaccini, NASA CR-165405, *Deposit Formation in Hydrocarbon Rocket Fuels*, 1981](https://ntrs.nasa.gov/citations/19810021741)
 - [Magee et al., NISTIR 6646, *Thermophysical Properties of Rocket Propellant RP-1: Phase I*, 2007](https://nvlpubs.nist.gov/nistpubs/Legacy/IR/nistir6646.pdf)
+
+**Hardware**
+- [Ellis, *GRCop-84: A High-Temperature Copper Alloy for High-Heat-Flux Applications*, NASA/TM-2005-213566](https://ntrs.nasa.gov/api/citations/20050123582/downloads/20050123582.pdf)
+- [Wadel, *Comparison of High Aspect Ratio Cooling Channel Designs for a Rocket Combustion Chamber*, NASA TM-107473, 1997](https://ntrs.nasa.gov/api/citations/19970024873/downloads/19970024873.pdf)
+- [Special Metals, *INCONEL alloy 718* technical bulletin](https://www.specialmetals.com/documents/technical-bulletins/inconel/inconel-alloy-718.pdf)
 
 **Engine data**
 - [L3Harris, RS-25 spec sheet, 2024](https://www.l3harris.com/sites/default/files/2024-07/l3harris-ar-rs-25-spec-sheet.pdf)

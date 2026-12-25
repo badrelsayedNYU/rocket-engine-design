@@ -24,4 +24,4 @@ addopts = "-ra"
 markers = ["cea: requires the RocketCEA extra and exercises the compiled backend"]
 
 [tool.setuptools.package-data]
-engine_design = ["*.mplstyle"]
+engine_design = ["*.mplstyle", "static/*"]
