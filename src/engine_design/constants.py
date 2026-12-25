@@ -210,3 +210,22 @@ LOX_POST_WALL_M = 0.5e-3
 FEED_VELOCITY_M_S = 10.0
 # Injector elements must sit at least this many outer diameters apart.
 ELEMENT_SPACING_RATIO = 1.25
+
+# ---- Gas-generator cycle (cycle.py) ----
+# ASSUMPTIONS (no verified source; user inputs with these defaults): pump inlet
+# (tank) pressure, pump and turbine efficiencies, turbine inlet temperature and
+# pressure ratio, feed-line loss as a fraction of p_c, shaft speed, pump head
+# coefficient psi = g·H/u_tip², exhaust nozzle area ratio and duct Mach number.
+PUMP_INLET_PRESSURE_PA = 0.3e6
+PUMP_EFFICIENCY = 0.65
+TURBINE_EFFICIENCY = 0.60
+TURBINE_INLET_T_K = 1000.0
+TURBINE_PRESSURE_RATIO = 20.0
+LINE_LOSS_FRACTION = 0.05
+SHAFT_SPEED_RPM = 30000.0
+PUMP_HEAD_COEFFICIENT = 0.5
+GG_EXHAUST_AREA_RATIO = 4.0
+EXHAUST_DUCT_MACH = 0.3
+# Fuel-rich O/F search range for the gas generator; numerical bounds inside
+# which RocketCEA converges for each pair, not engine data.
+GG_OF_BOUNDS = {"LOX/LH2": (0.5, 2.0), "LOX/RP-1": (0.1, 1.0), "LOX/CH4": (0.25, 1.0)}

@@ -240,8 +240,9 @@
       for (const m of p.mats) { m.opacity = p.alpha; m.depthWrite = p.alpha > 0.6;
                                 m.emissive.setHex(selected ? 0x333333 : 0x000000); }
       // Clipping planes are in world space, so carry them with the part.
-      p.planes[0].constant = state.cut ? p.group.position.x : 1e9;
-      p.planes[1].constant = state.cut ? p.group.position.z : 1e9;
+      const cut = state.cut && p.spec.cut !== false;
+      p.planes[0].constant = cut ? p.group.position.x : 1e9;
+      p.planes[1].constant = cut ? p.group.position.z : 1e9;
       for (const c of p.cutCaps) c.visible = state.cut;
     }
     placeCamera();
@@ -295,7 +296,7 @@
       for (const hit of ray.intersectObject(p.group, true)) {
         const local = hit.point.clone().sub(p.group.position);
         // Skip surfaces the cutaway has removed (caps on the cut faces stay).
-        if (state.cut && !hit.object.userData.cap && local.x > 0 && local.z > 0) continue;
+        if (state.cut && p.spec.cut !== false && !hit.object.userData.cap && local.x > 0 && local.z > 0) continue;
         if (!best || hit.distance < best.hit.distance) best = { p, hit, local };
         break;
       }

@@ -88,7 +88,7 @@ Fortran compiler (tested with Python 3.14.4 and gfortran on macOS).
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -e '.[dev,cea,app]'
-python -m pytest -q                     # 208 tests
+python -m pytest -q                     # 216 tests
 streamlit run app.py                    # web app
 python validation/run_validation.py     # validation table and plot
 python examples/stage1_combustion.py    # ... through stage5_cooling.py: every figure
@@ -96,7 +96,8 @@ python examples/stage1_combustion.py    # ... through stage5_cooling.py: every f
 
 **3D engine.** The app's first tab draws the sized engine as parts: liner with
 cooling channels, two jacket halves, fuel inlet manifold, injector face plate,
-injector body with oxygen posts, and oxygen dome. Take it apart, put it back
+injector body with oxygen posts, oxygen dome, and the turbopump with its gas
+generator and exhaust duct. Take it apart, put it back
 together, step through the build order, take single parts off, cut it open, and
 click a part for its sizes. Clicking the liner or jacket gives the wall at that
 point. The valves, igniter and gimbal mount are sand-coloured and illustrative
@@ -194,7 +195,23 @@ First-order sizes on top of a finished design, so the engine can be drawn as par
   factor, minimum gauges, pressure ratios, discharge coefficient and feed
   velocity are labelled assumptions and are inputs in the app.
 
-### 7. Validation ([validation/](validation/))
+### 7. Gas-generator cycle ([cycle.py](src/engine_design/cycle.py))
+- A fuel-rich gas generator at chamber pressure drives one turbine on a shaft
+  with both pumps; its exhaust leaves through its own small nozzle.
+- Pump power P = ṁ·Δp/(ρ·η). Turbine work per kg w = η·c_p·T_in·(1 − PR^(−(γ−1)/γ)).
+  The gas generator O/F is the fuel-rich CEA mixture whose flame temperature
+  equals the chosen turbine inlet temperature.
+- The gas generator flow closes the power balance, ṁ_gg·w = P_ox + P_fuel, with
+  the pumps also feeding the generator itself.
+- Engine Isp is total thrust over total flow, so it sits below chamber Isp.
+  Example engine: 3.0 % of the propellant goes through the generator and vacuum
+  Isp drops from 326.7 s (chamber) to 322.3 s (engine).
+- Pump impeller diameter follows from a head coefficient and the chosen shaft
+  speed, as a single stage.
+- Every cycle default (efficiencies, 1000 K turbine inlet, pressure ratio 20,
+  tank pressure, shaft speed) is a labelled assumption and an input in the app.
+
+### 8. Validation ([validation/](validation/))
 Each engine runs through `evaluate_performance`, the same code path
 `design_engine` uses, without building a contour. λ comes from the chart only
 where it applies (Merlin, ε = 16); elsewhere it is a labeled assumption.
@@ -281,8 +298,9 @@ efficiency assumptions move the answer more than any operating-point input.
   chart 10 ≤ ε ≤ 40; outside them the user must supply values.
 - **Separation is screened, not modeled.** Summerfield is a coarse warning;
   over-expanded results are attached-flow extrapolations.
-- **Cycle effects are not modeled.** Predictions are main-chamber performance;
-  gas-generator exhaust and turbine flows are excluded.
+- **Cycle effects are outside the validated model.** The validation compares
+  main-chamber performance; the gas-generator cycle is a separate, unvalidated
+  estimate on top.
 - **Cooling is a sanity check, not a channel design.** Bartz overpredicts the
   throat peak; T_w is assumed and uniform; there is no coolant-side heat transfer,
   pressure drop, wall conduction, radiation or film cooling. The capacity ratio is
@@ -294,8 +312,15 @@ efficiency assumptions move the answer more than any operating-point input.
   coolant heating along the channels, pressure drop, thermal stress, fatigue
   and buckling are not solved. The injector uses the incompressible orifice
   equation even where the fuel arrives as a gas. Plate thicknesses, the dome
-  shape, valves, igniter and gimbal mount are drawn, not sized. There are no
-  turbopumps yet. The hardware sizes are not validated against a real engine.
+  shape, valves, igniter and gimbal mount are drawn, not sized. The hardware
+  sizes are not validated against a real engine.
+- **The cycle is a steady power balance with assumed efficiencies.** Only the
+  gas-generator cycle is modelled. There is no start transient, cavitation
+  check or pump staging; pumps are incompressible, which is optimistic for
+  liquid hydrogen. CEA equilibrium is unreliable for very fuel-rich
+  hydrocarbons, so the generator O/F for RP-1 and methane is an estimate. The
+  cycle is not validated against a real engine, and the validation table above
+  still compares main-chamber Isp only.
 - **Validation data quality varies.** RS-25 and RL10B-2 are primary-sourced;
   the Merlin is secondary with an assumed O/F.
 - **CEA shares Fortran state.** Calls are serialized; do not run other RocketCEA
@@ -303,7 +328,7 @@ efficiency assumptions move the answer more than any operating-point input.
 
 ## Verification
 
-208 tests (`python -m pytest -q`), each against an independent answer:
+216 tests (`python -m pytest -q`), each against an independent answer:
 - **Thermochemistry:** a perfect-gas hand calculation, published RocketCEA
   examples, the c* cross-check, unit identities, frozen-state consistency, and
   the O/F optimum against a dense grid.
@@ -320,6 +345,9 @@ efficiency assumptions move the answer more than any operating-point input.
   and land widths filling the circumference, mass conservation through the
   injector and feed lines, the jacket energy balance against CoolProp, no
   extrapolated yield data, and the drawn liner matching the sized contour.
+- **Cycle:** hand values for pump power and turbine work, the generator
+  temperature against CEA, turbine power equal to pump power, flow shares, and
+  engine Isp as the flow-weighted mix of chamber and exhaust.
 - **Validation:** source and label integrity, unit conversions, ideal shifting
   above every published value, and the validation path reproducing `design_engine`.
 - **App:** headless Streamlit runs with default inputs, outside-chart inputs and
@@ -330,7 +358,8 @@ efficiency assumptions move the answer more than any operating-point input.
 ```
 src/engine_design/   constants, propellants, thermo, nozzle, atmosphere, sizing,
                      losses, cooling, design (EngineRequirements → EngineDesign), plots,
-                     hardware (wall, channels, injector, feed), viewer (3D parts),
+                     hardware (wall, channels, injector, feed), cycle (gas generator,
+                     turbopump), viewer (3D parts),
                      static/ (3D page and vendored three.js r160, MIT)
 validation/          engines.yaml (sourced data), run_validation.py, results.md
 examples/            stage1–stage5 scripts that regenerate every figure

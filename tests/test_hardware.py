@@ -175,3 +175,9 @@ def test_scene_and_page(built):
     assert page.count("<script>") == 3 and "/*__" not in page
     assert "THREE.WebGLRenderer" in page and '"id": "liner"' in page
     assert "http://" not in page.split("<script>")[3]   # the viewer loads nothing from the network
+    # With a cycle, the turbopump parts are added and are not cut open.
+    from engine_design.cycle import size_cycle
+    full = scene_spec(design, hw, size_cycle(design, hw))["parts"]
+    added = [p for p in full if p["id"] not in parts]
+    assert [p["id"] for p in added] == ["ox_pump", "turbine", "fuel_pump", "gas_generator", "exhaust_duct"]
+    assert all(p["cut"] is False and p["dims"] for p in added)

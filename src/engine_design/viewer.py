@@ -47,8 +47,90 @@ def _valve(pipe_end, direction, pipe_r):
             _cyl(mid, mid + np.array([-pipe_r * 3.4, 0.0, 0.0]), pipe_r * 0.9)]
 
 
-def scene_spec(design, hardware):
-    """Return the JSON-ready description of every part, its sizes and its place."""
+def _turbopump_parts(cycle, wall, x_top, d_c, d_e, length, x_exit):
+    """Turbopump, gas generator and exhaust duct beside the chamber.
+
+    Impeller diameters and the duct bore are sized (cycle.py). Casing
+    proportions, the turbine wheel size and the gas generator shape are drawn.
+    """
+    ox, fuel = cycle.ox_pump, cycle.fuel_pump
+    r_ox, r_fuel = 0.62 * ox.impeller_d_m, 0.62 * fuel.impeller_d_m
+    d_turb = (ox.impeller_d_m + fuel.impeller_d_m) / 2
+    r_turb = 0.6 * d_turb
+    h_ox, h_turb, h_fuel = 0.45 * ox.impeller_d_m, 0.3 * d_turb, 0.45 * fuel.impeller_d_m
+    gap = 0.12 * d_turb
+    x1 = x_top + h_ox                                             # oxygen pump: x_top..x1
+    x2, x3 = x1 + gap, x1 + gap + h_turb                          # turbine
+    x4, x5 = x3 + gap, x3 + gap + h_fuel                          # fuel pump
+    # Shaft line: clear of the widest part of the engine it sits beside.
+    beside = wall.r_outer_m[wall.x_m <= x5]
+    y = float(beside.max()) + 0.1 * d_c + max(r_ox, r_fuel, r_turb)
+    x_mid, duct_r = (x2 + x3) / 2, cycle.exhaust_duct_d_m / 2
+    out = (0, 0.7 * d_e, 0)
+
+    def pump(pid, name, liquid, p, xa, xb, radius, inlet_to, shift):
+        return _part(
+            pid, name, SIZED,
+            f"Raises the {liquid} from tank pressure to engine pressure. The impeller diameter "
+            "follows from the pressure rise and the chosen shaft speed, as a single stage; the "
+            "casing is drawn, not sized.",
+            [("Flow", f"{p.mdot_kg_s:.2f} kg/s"),
+             ("Pressure in / out", f"{p.p_in_Pa/1e6:.2f} / {p.p_out_Pa/1e6:.1f} MPa"),
+             ("Shaft power", f"{p.power_W/1e3:.0f} kW"),
+             ("Impeller diameter", _mm(p.impeller_d_m)),
+             ("Impeller tip speed", f"{p.tip_speed_m_s:.0f} m/s"),
+             ("Shaft speed", f"{cycle.inputs.shaft_speed_rpm:.0f} rpm"),
+             ("Liquid density", f"{p.density_kg_m3:.0f} kg/m³")],
+            [_cyl([xa, y, 0], [xb, y, 0], radius),
+             _cyl([xa if inlet_to < xa else xb, y, 0], [inlet_to, y, 0], 0.3 * p.impeller_d_m)],
+            (shift * length, 0.7 * d_e, 0), _DARK_STEEL, cut=False)
+
+    z_run = -(max(r_ox, r_fuel, r_turb) + 2.5 * duct_r)
+    return [
+        pump("ox_pump", "Oxygen pump", "liquid oxygen", ox, x_top, x1, r_ox, x_top - 0.5 * h_ox, -0.25),
+        _part("turbine", "Turbine and shaft", SIZED,
+              "Hot gas from the gas generator spins this wheel, which drives both pumps on one "
+              "shaft. Power and flow come from the cycle balance; the wheel size is drawn, not sized.",
+              [("Power", f"{cycle.turbine_power_W/1e3:.0f} kW"),
+               ("Gas flow", f"{cycle.gg_mdot_kg_s:.2f} kg/s"),
+               ("Gas temperature in / out", f"{cycle.inputs.turbine_inlet_T_K:.0f} / {cycle.turbine_exit_T_K:.0f} K"),
+               ("Pressure in / out", f"{cycle.gg_p_Pa/1e6:.1f} / {cycle.turbine_exit_p_Pa/1e6:.2f} MPa"),
+               ("Efficiency used", f"{cycle.inputs.turbine_efficiency:g}")],
+              [_cyl([x2, y, 0], [x3, y, 0], r_turb),
+               _cyl([x_top + 0.02 * h_ox, y, 0], [x5 - 0.02 * h_fuel, y, 0], 0.08 * d_turb)],
+              out, _STEEL, cut=False),
+        pump("fuel_pump", "Fuel pump", "fuel", fuel, x4, x5, r_fuel, x5 + 0.5 * h_fuel, 0.25),
+        _part("gas_generator", "Gas generator", SIZED,
+              "A small fuel-rich burner that makes the gas for the turbine. Its flow, mixture ratio "
+              "and temperature come from the cycle balance; its shape is drawn, not sized.",
+              [("Flow", f"{cycle.gg_mdot_kg_s:.2f} kg/s"),
+               ("Share of all propellant", f"{100*cycle.gg_flow_fraction:.1f} %"),
+               ("Mixture ratio O/F", f"{cycle.gg_OF:.2f}"),
+               ("Gas temperature", f"{cycle.inputs.turbine_inlet_T_K:.0f} K"),
+               ("Pressure", f"{cycle.gg_p_Pa/1e6:.1f} MPa")],
+              [_cyl([x_mid, y + 0.9 * r_turb, 0], [x_mid, y + r_turb + 5 * duct_r, 0], 1.1 * duct_r),
+               dict(type="sphere", c=[x_mid, y + r_turb + 5 * duct_r, 0.0], r=1.1 * duct_r)],
+              (0, 1.15 * d_e, 0), _COPPER, cut=False),
+        _part("exhaust_duct", "Turbine exhaust duct", SIZED,
+              "Carries the used turbine gas down to its own small nozzle beside the main one. "
+              "The bore is sized for the chosen duct Mach number.",
+              [("Bore", _mm(cycle.exhaust_duct_d_m)),
+               ("Gas flow", f"{cycle.gg_mdot_kg_s:.2f} kg/s"),
+               ("Gas temperature", f"{cycle.turbine_exit_T_K:.0f} K"),
+               ("Thrust it adds in vacuum", f"{cycle.gg_mdot_kg_s*cycle.exhaust_Isp_vac_s*9.80665/1e3:.2f} kN")],
+              [_cyl([x_mid, y, -0.9 * r_turb], [x_mid, y, z_run], duct_r),
+               dict(type="sphere", c=[x_mid, y, z_run], r=duct_r),
+               _cyl([x_mid, y, z_run], [x_exit, y, z_run], duct_r)],
+              (0.05 * length, 0.7 * d_e, -0.5 * d_e), _DARK_STEEL, cut=False),
+    ]
+
+
+def scene_spec(design, hardware, cycle=None):
+    """Return the JSON-ready description of every part, its sizes and its place.
+
+    With a GasGeneratorCycle, the turbopump, gas generator and exhaust duct
+    are added beside the chamber.
+    """
     g, wall, inj, feed = design.geometry, hardware.wall, hardware.injector, hardware.feed
     req, cool = design.requirements, design.cooling
     n, t = len(wall.x_m), wall.throat_index
@@ -199,6 +281,9 @@ def scene_spec(design, hardware):
         [_cyl([x_top + 0.1 * rise, 0, 0], [x_top - 0.2 * d_c, 0, 0], 0.13 * d_c),
          dict(type="sphere", c=[x_top - 0.24 * d_c, 0.0, 0.0], r=0.1 * d_c)],
         (-0.68 * length, 0, 0), _SAND))
+
+    if cycle is not None:
+        parts += _turbopump_parts(cycle, wall, x_dome, d_c, d_e, length, float(x[-1]))
 
     title = (f"{req.propellants}, {design.thrust_vac_N/1e3:.0f} kN vacuum thrust, "
              f"{req.p_c_Pa/1e6:g} MPa chamber pressure")

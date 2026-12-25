@@ -17,6 +17,7 @@ from engine_design import constants as k  # noqa: E402
 from engine_design.constants import (COMBUSTION_EFFICIENCY, DEFAULT_BELL_FRACTION,  # noqa: E402
                                      DEFAULT_CONTRACTION_RATIO, NOZZLE_EFFICIENCY,
                                      STANDARD_ATMOSPHERE_PA, WALL_TEMPERATURE_K)
+from engine_design.cycle import CycleInputs, size_cycle  # noqa: E402
 from engine_design.hardware import HardwareInputs, size_hardware  # noqa: E402
 from engine_design.viewer import scene_spec, viewer_html  # noqa: E402
 from engine_design.propellants import PROPELLANTS  # noqa: E402
@@ -140,6 +141,21 @@ with st.sidebar:
         feed_v = st.number_input("Feed line velocity (m/s)", value=k.FEED_VELOCITY_M_S,
                                  min_value=1.0, max_value=60.0, step=1.0)
 
+    with st.expander("Gas-generator cycle and turbopump"):
+        st.caption("All defaults here are assumptions.")
+        turb_T = st.number_input("Turbine inlet temperature (K)", value=k.TURBINE_INLET_T_K,
+                                 min_value=500.0, max_value=1600.0, step=25.0)
+        turb_pr = st.number_input("Turbine pressure ratio", value=k.TURBINE_PRESSURE_RATIO,
+                                  min_value=1.5, max_value=100.0, step=1.0)
+        turb_eta = st.number_input("Turbine efficiency", value=k.TURBINE_EFFICIENCY,
+                                   min_value=0.2, max_value=1.0, step=0.05)
+        pump_eta = st.number_input("Pump efficiency", value=k.PUMP_EFFICIENCY,
+                                   min_value=0.2, max_value=1.0, step=0.05)
+        tank_p = st.number_input("Pump inlet pressure (MPa)", value=k.PUMP_INLET_PRESSURE_PA / 1e6,
+                                 min_value=0.1, max_value=5.0, step=0.1)
+        rpm = st.number_input("Shaft speed (rpm)", value=k.SHAFT_SPEED_RPM,
+                              min_value=1000.0, max_value=120000.0, step=1000.0)
+
 fields = dict(propellants=propellants, thrust_N=thrust_kN * 1e3, thrust_condition=condition,
               p_c_Pa=p_c_MPa * 1e6, mixture_ratio=of, nozzle=nozzle, p_amb_Pa=p_amb_kPa * 1e3,
               bell_fraction=bell, contraction_ratio=cr, eta_c_star=eta_c, eta_CF=eta_cf,
@@ -177,14 +193,25 @@ try:
 except ValueError as err:
     hardware_error = str(err)
 
-engine_tab, *tabs = st.tabs(["3D engine", "Summary", "Contour", "Heat flux", "CF & Isp", "Losses",
-                             "Compare to real engines", "Data"])
+cycle, cycle_error = None, None
+if hardware is not None:
+    try:
+        cycle = size_cycle(design, hardware, CycleInputs(
+            pump_inlet_p_Pa=tank_p * 1e6, pump_efficiency=pump_eta, turbine_efficiency=turb_eta,
+            turbine_inlet_T_K=turb_T, turbine_pressure_ratio=turb_pr, shaft_speed_rpm=rpm))
+    except ValueError as err:
+        cycle_error = str(err)
+
+engine_tab, cycle_tab, *tabs = st.tabs(["3D engine", "Cycle", "Summary", "Contour", "Heat flux",
+                                        "CF & Isp", "Losses", "Compare to real engines", "Data"])
 with engine_tab:
     if hardware is None:
         st.error(f"**Cannot size the hardware:** {hardware_error}. "
                  "Change the inputs under *Hardware for the 3D engine* in the sidebar.")
     else:
-        page = viewer_html(scene_spec(design, hardware))
+        if cycle is None:
+            st.warning(f"**Turbopump not drawn:** {cycle_error}.")
+        page = viewer_html(scene_spec(design, hardware, cycle))
         if hasattr(st, "iframe"):
             st.iframe(page, height=760)
         else:  # Streamlit before st.iframe
@@ -195,6 +222,38 @@ with engine_tab:
                    "temperature is still the assumed value; thermal stress, coolant heating along "
                    "the channels and pressure drop are not solved. Sand-coloured parts are "
                    "illustrative only.")
+with cycle_tab:
+    if cycle is None:
+        st.error(f"**Cannot balance the cycle:** {cycle_error or hardware_error}. Change the inputs "
+                 "under *Gas-generator cycle and turbopump* in the sidebar.")
+    else:
+        c1, c2, c3, c4 = st.columns(4)
+        c1.metric("Engine Isp (vac)", f"{cycle.engine_Isp_vac_s:.1f} s",
+                  f"{cycle.engine_Isp_vac_s - cycle.chamber_Isp_vac_s:.1f} s vs chamber", delta_color="off")
+        c2.metric("Gas generator flow", f"{cycle.gg_mdot_kg_s:.2f} kg/s",
+                  f"{100 * cycle.gg_flow_fraction:.1f} % of all propellant", delta_color="off")
+        c3.metric("Turbine power", f"{cycle.turbine_power_W / 1e3:.0f} kW")
+        c4.metric("Gas generator O/F", f"{cycle.gg_OF:.2f}")
+        st.dataframe(pd.DataFrame({
+            "": ["Flow (kg/s)", "Liquid density (kg/m³)", "Pressure in (MPa)", "Pressure out (MPa)",
+                 "Shaft power (kW)", "Impeller tip speed (m/s)", "Impeller diameter (mm)"],
+            "Oxygen pump": [f"{v:.4g}" for v in (
+                cycle.ox_pump.mdot_kg_s, cycle.ox_pump.density_kg_m3, cycle.ox_pump.p_in_Pa / 1e6,
+                cycle.ox_pump.p_out_Pa / 1e6, cycle.ox_pump.power_W / 1e3,
+                cycle.ox_pump.tip_speed_m_s, cycle.ox_pump.impeller_d_m * 1e3)],
+            "Fuel pump": [f"{v:.4g}" for v in (
+                cycle.fuel_pump.mdot_kg_s, cycle.fuel_pump.density_kg_m3, cycle.fuel_pump.p_in_Pa / 1e6,
+                cycle.fuel_pump.p_out_Pa / 1e6, cycle.fuel_pump.power_W / 1e3,
+                cycle.fuel_pump.tip_speed_m_s, cycle.fuel_pump.impeller_d_m * 1e3)],
+        }), hide_index=True, width="stretch")
+        st.caption(
+            f"Gas-generator cycle, steady power balance. The turbine gas leaves at "
+            f"{cycle.turbine_exit_T_K:.0f} K and {cycle.turbine_exit_p_Pa / 1e6:.2f} MPa and is dumped "
+            f"through its own nozzle at {cycle.exhaust_Isp_vac_s:.0f} s vacuum Isp, which is why engine "
+            "Isp is below chamber Isp. Efficiencies, turbine inlet temperature and pressure ratio are "
+            "assumptions. Pumps are single-stage and incompressible, which is optimistic for liquid "
+            "hydrogen. CEA equilibrium is unreliable for very fuel-rich hydrocarbons, so the gas "
+            "generator O/F for RP-1 and methane is an estimate. Not validated against a real engine.")
 with tabs[0]:
     st.code(design.summary(), language=None)
 with tabs[1]:
@@ -242,6 +301,11 @@ with tabs[6]:
         "peak_q_W_m2": profile.peak_q_W_m2, "heat_load_W": cool.heat_load_W,
         "capacity_ratio": cool.capacity_ratio,
     }
+    if cycle is not None:
+        summary["gas_generator_cycle"] = {
+            "engine_Isp_vac_s": cycle.engine_Isp_vac_s, "engine_Isp_amb_s": cycle.engine_Isp_amb_s,
+            "gg_mdot_kg_s": cycle.gg_mdot_kg_s, "gg_OF": cycle.gg_OF,
+            "turbine_power_W": cycle.turbine_power_W}
     if hardware is not None:
         w = hardware.wall
         wall_df = pd.DataFrame({"x_m": w.x_m, "r_gas_m": w.r_gas_m, "hot_wall_m": w.hot_wall_m,
