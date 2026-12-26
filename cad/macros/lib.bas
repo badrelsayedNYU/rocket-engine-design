@@ -80,6 +80,7 @@ Print #8, nm & "," & Format(vol, "0.00") & "," & Format(rho, "0.000") & "," & Fo
 Close #8
 LG nm & " err=" & e & " bodies=" & (UBound(b) + 1) & " volume cm3 " & Format(vol, "0.00") & " mass kg " & Format(vol * rho / 1000, "0.000")
 b = Empty: Set f = Nothing: Set mp = Nothing
+If Not nm Like "*_half" Then m.Extension.SaveAs3 W & "\stl\" & nm & ".STL", 0, 1, Nothing, Nothing, e, wn
 sw.CloseDoc m.GetTitle
 End Sub
 Sub Shot(a As Object, ByVal v As String, ByVal id As Integer, ByVal nm As String, ByVal roll As Double)
