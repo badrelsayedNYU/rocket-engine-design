@@ -102,16 +102,17 @@ half = lambda p: f'W & "\\native\\{p}"'
 draw = ['Dim pd As Object, ax As Object, v As Object, ve As Object, vs As Object, b As Variant, e As Long, wn As Long',
         f'Set pd = sw.OpenDoc6({half("Liner_half.SLDPRT")}, 1, 1, "", e, wn)', f'Set ax = sw.OpenDoc6({half("Engine_Concept_section.SLDASM")}, 2, 1, "", e, wn)',
         'Set dr = sw.NewDocument(DRT, 9, 0, 0)', 'dr.Extension.SetUserPreferenceInteger 263, 0, 5',
-        'dr.SetupSheet5 dr.GetCurrentSheet.GetName, 9, 12, 1, 2, False, FMT, 0.594, 0.42, "Default", True', 'vsc = 0.4: xmax = 0.566', 'dr.GetCurrentSheet.SetScale 2, 5, False, False',
+        'dr.SetupSheet5 dr.GetCurrentSheet.GetName, 9, 12, 2, 5, False, FMT, 0.594, 0.42, "Default", True', 'vsc = 0.4: xmax = 0.566',
         f'Set vs = View({half("Engine_Concept_section.SLDASM")}, "{SIDE}", 0.19, 0.315, 1.5707963267949, 2)',
         f'Set v = View({half("Liner_half.SLDPRT")}, "{SIDE}", 0.19, 0.15, 1.5707963267949, 2)',
         f'Set ve = View({half("Liner_half.SLDPRT")}, "*Top", 0.46, 0.2, 0, 2)', 'dr.ForceRebuild3 False',
         'b = pd.GetBodies2(0, True)', f'Dims v, ve, b, "{dims}"', 'b = Empty', f'Note "{"~".join(notes)}", 0.395, 0.405',
+        'dr.GetCurrentSheet.SetScale 2, 5, False, False',   # after the views: SolidWorks rescales the sheet when the first view goes in
         'dr.ForceRebuild3 False', 'dr.ViewZoomtofit2',
         'dr.Extension.SaveAs3 W & "\\native\\Engine_Concept.SLDDRW", 0, 1, Nothing, Nothing, e, wn', 'dr.Extension.SaveAs3 W & "\\engine_concept_drawing.pdf", 0, 1, Nothing, Nothing, e, wn',
         'dr.Extension.SaveAs3 W & "\\out\\engine_concept_drawing.png", 0, 1, Nothing, Nothing, e, wn', 'LG "drawing err=" & e']
 write('drawing.swb', LIB + main(draw, 'drawing'))
-os.makedirs(H/'native', exist_ok=True)
+os.makedirs(H/'native', exist_ok=True); os.makedirs(H/'stl', exist_ok=True)
 json.dump({'D_t_mm': g.D_t_m*1e3, 'D_e_mm': g.D_e_m*1e3, 'D_c_mm': g.D_c_m*1e3, 'length_mm': x[-1]-x[0], 'channels': n, 'channel_height_mm': w.channel_height_m*1e3,
            'channel_width_throat_mm': w.channel_width_m[ti]*1e3, 'hot_wall_throat_mm': w.hot_wall_m[ti]*1e3, 'hot_wall_exit_mm': w.hot_wall_m[-1]*1e3,
            'GRCop84_g_cm3': GRCOP84, 'IN718_g_cm3': IN718}, open(H/'out'/'concept.json', 'w'), indent=1)
