@@ -33,7 +33,8 @@ analysis, and the injector, feed lines and mounts are not modelled.
 
 ## Files
 
-- [`engine_concept_drawing.pdf`](engine_concept_drawing.pdf): A2 drawing, views at 1:2.5, dimensions in mm (the title-block scale field is not filled in).
+- [`engine_concept_drawing.pdf`](engine_concept_drawing.pdf): A2 drawing at 2:5 (1:2.5), dimensions in mm.
+- `stl/Liner.STL`, `stl/Jacket.STL`: meshes for viewing, in mm. They are coarse: the liner mesh encloses 4 % more volume than the solid, so take masses from the table above.
 - `gen_concept.py`: writes the two SolidWorks macros from `design_engine` and `size_hardware`.
 - `macros/lib.bas`, `macros/run_sw.ps1`: macro library and runner (Windows, SolidWorks 2027).
 
