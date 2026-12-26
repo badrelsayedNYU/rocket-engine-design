@@ -9,3 +9,6 @@ dist/
 .env
 .env.*
 !.env.example
+cad/out/
+cad/native/
+cad/macros/*.swb

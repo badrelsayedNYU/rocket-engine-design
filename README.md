@@ -111,6 +111,9 @@ illustrative only.
 
 *The example LOX/CH4 engine (100 kN, 10 MPa) as the app draws it: cut open on the left, taken apart on the right.*
 
+**CAD concept (in progress).** [cad/](cad/) holds a SolidWorks concept of the chamber and nozzle built from
+the same sizes, with a drawing. It is a concept, not for manufacture.
+
 **Web app.** The sidebar takes propellants, thrust and thrust condition, chamber
 pressure, O/F (optimized or fixed), nozzle (matched or fixed ε), efficiencies,
 wall temperature and chamber geometry. Tabs show the summary table, the contour,
@@ -373,6 +376,7 @@ validation/          engines.yaml (sourced data), run_validation.py, results.md
 examples/            stage1–stage5 scripts that regenerate every figure
 tests/               pytest suite
 app.py               Streamlit app (UI only)
+cad/                 SolidWorks concept of the chamber and nozzle (in progress)
 docs/spec/           design requirements, theory, build stages and validation data
 docs/references/     source images for the digitized SP-125 charts
 ```
